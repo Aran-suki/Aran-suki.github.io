@@ -1,11 +1,11 @@
 {
 	"username": "秋生GE",
 	"nickname": "秋生",
-	"rating": 15945,
+	"rating": 15965,
 	"dan": 16,
 	"plate": "",
 	"currentVersion": "maimai でらっくす PRiSM PLUS",
-	"ratingSum": 15945,
+	"ratingSum": 15956,
 	"b50": {
 		"new": [
 			{
@@ -26,6 +26,23 @@
 				"cover": ""
 			},
 			{
+				"songId": 11823,
+				"title": "Zitronectar",
+				"type": "DX",
+				"level": "14",
+				"levelIndex": 3,
+				"levelLabel": "Master",
+				"ds": 14.4,
+				"achievement": 100.5356,
+				"rate": "sssp",
+				"fc": "fc",
+				"fs": "sync",
+				"ra": 324,
+				"dxScore": 2050,
+				"from": "maimai でらっくす PRiSM PLUS",
+				"cover": "/assets/maimai/covers/11823.avif"
+			},
+			{
 				"songId": 11876,
 				"title": "Retribution ～ Cycle of Redemption ～",
 				"type": "DX",
@@ -43,38 +60,38 @@
 				"cover": "/assets/maimai/covers/11876.avif"
 			},
 			{
-				"songId": 11823,
-				"title": "Zitronectar",
-				"type": "DX",
-				"level": "14",
-				"levelIndex": 3,
-				"levelLabel": "Master",
-				"ds": 14.3,
-				"achievement": 100.5356,
-				"rate": "sssp",
-				"fc": "fc",
-				"fs": "sync",
-				"ra": 321,
-				"dxScore": 2050,
-				"from": "maimai でらっくす PRiSM PLUS",
-				"cover": "/assets/maimai/covers/11823.avif"
-			},
-			{
 				"songId": 11855,
 				"title": "Destined Marionette",
 				"type": "DX",
 				"level": "14",
 				"levelIndex": 3,
 				"levelLabel": "Master",
-				"ds": 14.2,
+				"ds": 14.3,
 				"achievement": 100.6423,
 				"rate": "sssp",
 				"fc": "",
 				"fs": "sync",
-				"ra": 319,
+				"ra": 321,
 				"dxScore": 2810,
 				"from": "maimai でらっくす PRiSM PLUS",
 				"cover": "/assets/maimai/covers/11855.avif"
+			},
+			{
+				"songId": 11848,
+				"title": "Overjoy ★ OVERDOSE!!",
+				"type": "DX",
+				"level": "14",
+				"levelIndex": 3,
+				"levelLabel": "Master",
+				"ds": 14.2,
+				"achievement": 100.6259,
+				"rate": "sssp",
+				"fc": "fc",
+				"fs": "sync",
+				"ra": 319,
+				"dxScore": 2877,
+				"from": "maimai でらっくす PRiSM PLUS",
+				"cover": "/assets/maimai/covers/11848.avif"
 			},
 			{
 				"songId": 11810,
@@ -106,26 +123,9 @@
 				"fc": "",
 				"fs": "sync",
 				"ra": 317,
-				"dxScore": 3026,
+				"dxScore": 3067,
 				"from": "maimai でらっくす PRiSM PLUS",
 				"cover": "/assets/maimai/covers/11842.avif"
-			},
-			{
-				"songId": 11848,
-				"title": "Overjoy ★ OVERDOSE!!",
-				"type": "DX",
-				"level": "14",
-				"levelIndex": 3,
-				"levelLabel": "Master",
-				"ds": 14.1,
-				"achievement": 100.6259,
-				"rate": "sssp",
-				"fc": "fc",
-				"fs": "sync",
-				"ra": 317,
-				"dxScore": 2872,
-				"from": "maimai でらっくす PRiSM PLUS",
-				"cover": "/assets/maimai/covers/11848.avif"
 			},
 			{
 				"songId": 11815,
@@ -152,12 +152,12 @@
 				"levelIndex": 3,
 				"levelLabel": "Master",
 				"ds": 14.6,
-				"achievement": 100.1872,
+				"achievement": 100.2828,
 				"rate": "sss",
 				"fc": "",
 				"fs": "sync",
-				"ra": 315,
-				"dxScore": 2777,
+				"ra": 316,
+				"dxScore": 2814,
 				"from": "maimai でらっくす PRiSM PLUS",
 				"cover": "/assets/maimai/covers/11809.avif"
 			},
@@ -169,12 +169,12 @@
 				"levelIndex": 3,
 				"levelLabel": "Master",
 				"ds": 14,
-				"achievement": 100.5868,
+				"achievement": 100.7887,
 				"rate": "sssp",
 				"fc": "fc",
 				"fs": "sync",
 				"ra": 315,
-				"dxScore": 1917,
+				"dxScore": 1952,
 				"from": "maimai でらっくす PRiSM PLUS",
 				"cover": "/assets/maimai/covers/11849.avif"
 			},
@@ -230,6 +230,23 @@
 				"cover": "/assets/maimai/covers/11822.avif"
 			},
 			{
+				"songId": 11844,
+				"title": "モエチャッカファイア",
+				"type": "DX",
+				"level": "13+",
+				"levelIndex": 3,
+				"levelLabel": "Master",
+				"ds": 13.9,
+				"achievement": 100.6126,
+				"rate": "sssp",
+				"fc": "",
+				"fs": "sync",
+				"ra": 312,
+				"dxScore": 2697,
+				"from": "maimai でらっくす PRiSM PLUS",
+				"cover": "/assets/maimai/covers/11844.avif"
+			},
+			{
 				"songId": 11854,
 				"title": "超最終鬼畜妹フランドール・S",
 				"type": "DX",
@@ -245,23 +262,6 @@
 				"dxScore": 2298,
 				"from": "maimai でらっくす PRiSM PLUS",
 				"cover": "/assets/maimai/covers/11854.avif"
-			},
-			{
-				"songId": 12025,
-				"title": "魔法仕掛けのファンタジア",
-				"type": "DX",
-				"level": "14+",
-				"levelIndex": 3,
-				"levelLabel": "Master",
-				"ds": 14.8,
-				"achievement": 99.7773,
-				"rate": "ssp",
-				"fc": "",
-				"fs": "sync",
-				"ra": 311,
-				"dxScore": 2768,
-				"from": "maimai でらっくす PRiSM PLUS",
-				"cover": ""
 			}
 		],
 		"old": [
@@ -272,12 +272,12 @@
 				"level": "14+",
 				"levelIndex": 3,
 				"levelLabel": "Master",
-				"ds": 14.7,
+				"ds": 14.6,
 				"achievement": 100.6124,
 				"rate": "sssp",
 				"fc": "",
 				"fs": "sync",
-				"ra": 330,
+				"ra": 328,
 				"dxScore": 3305,
 				"from": "maimai でらっくす PRiSM",
 				"cover": "/assets/maimai/covers/11752.avif"
@@ -443,12 +443,12 @@
 				"levelIndex": 3,
 				"levelLabel": "Master",
 				"ds": 14.3,
-				"achievement": 100.5165,
+				"achievement": 100.7434,
 				"rate": "sssp",
-				"fc": "fc",
+				"fc": "fcp",
 				"fs": "sync",
 				"ra": 321,
-				"dxScore": 2607,
+				"dxScore": 2649,
 				"from": "maimai でらっくす PRiSM",
 				"cover": "/assets/maimai/covers/11681.avif"
 			},
@@ -468,6 +468,23 @@
 				"dxScore": 3077,
 				"from": "maimai でらっくす UNiVERSE",
 				"cover": "/assets/maimai/covers/11343.avif"
+			},
+			{
+				"songId": 11918,
+				"title": "ニルヴの心臓",
+				"type": "DX",
+				"level": "14",
+				"levelIndex": 3,
+				"levelLabel": "Master",
+				"ds": 14.3,
+				"achievement": 100.7314,
+				"rate": "sssp",
+				"fc": "fc",
+				"fs": "sync",
+				"ra": 321,
+				"dxScore": 2408,
+				"from": "maimai でらっくす CiRCLE",
+				"cover": ""
 			},
 			{
 				"songId": 797,
@@ -533,7 +550,7 @@
 				"fc": "fc",
 				"fs": "sync",
 				"ra": 319,
-				"dxScore": 3340,
+				"dxScore": 3398,
 				"from": "maimai でらっくす UNiVERSE",
 				"cover": "/assets/maimai/covers/11328.avif"
 			},
@@ -567,7 +584,7 @@
 				"fc": "fc",
 				"fs": "sync",
 				"ra": 319,
-				"dxScore": 3189,
+				"dxScore": 3217,
 				"from": "maimai でらっくす FESTiVAL",
 				"cover": "/assets/maimai/covers/11576.avif"
 			},
@@ -640,21 +657,21 @@
 				"cover": "/assets/maimai/covers/11725.avif"
 			},
 			{
-				"songId": 11755,
-				"title": "美夜月鏡",
+				"songId": 11754,
+				"title": "Elemental Ethnic",
 				"type": "DX",
 				"level": "14",
 				"levelIndex": 3,
 				"levelLabel": "Master",
 				"ds": 14.2,
-				"achievement": 100.6816,
+				"achievement": 100.6185,
 				"rate": "sssp",
 				"fc": "fcp",
 				"fs": "sync",
 				"ra": 319,
-				"dxScore": 2771,
+				"dxScore": 2938,
 				"from": "maimai でらっくす PRiSM",
-				"cover": "/assets/maimai/covers/11755.avif"
+				"cover": "/assets/maimai/covers/11754.avif"
 			},
 			{
 				"songId": 11771,
@@ -698,12 +715,12 @@
 				"levelIndex": 3,
 				"levelLabel": "Master",
 				"ds": 14.7,
-				"achievement": 100.3552,
+				"achievement": 100.3759,
 				"rate": "sss",
 				"fc": "",
 				"fs": "sync",
 				"ra": 318,
-				"dxScore": 2674,
+				"dxScore": 2684,
 				"from": "maimai でらっくす BUDDiES",
 				"cover": "/assets/maimai/covers/11554.avif"
 			},
@@ -810,38 +827,21 @@
 				"cover": "/assets/maimai/covers/11472.avif"
 			},
 			{
-				"songId": 11739,
-				"title": "184億回のマルチトニック",
+				"songId": 11755,
+				"title": "美夜月鏡",
 				"type": "DX",
 				"level": "14",
 				"levelIndex": 3,
 				"levelLabel": "Master",
 				"ds": 14.1,
-				"achievement": 100.5692,
+				"achievement": 100.6816,
 				"rate": "sssp",
-				"fc": "fc",
-				"fs": "fs",
-				"ra": 317,
-				"dxScore": 3101,
-				"from": "maimai でらっくす PRiSM",
-				"cover": "/assets/maimai/covers/11739.avif"
-			},
-			{
-				"songId": 11741,
-				"title": "Cryptarithm",
-				"type": "DX",
-				"level": "14+",
-				"levelIndex": 3,
-				"levelLabel": "Master",
-				"ds": 14.7,
-				"achievement": 100.1366,
-				"rate": "sss",
-				"fc": "",
+				"fc": "fcp",
 				"fs": "sync",
 				"ra": 317,
-				"dxScore": 2682,
+				"dxScore": 2771,
 				"from": "maimai でらっくす PRiSM",
-				"cover": "/assets/maimai/covers/11741.avif"
+				"cover": "/assets/maimai/covers/11755.avif"
 			},
 			{
 				"songId": 11759,
@@ -862,5 +862,5 @@
 			}
 		]
 	},
-	"updatedAt": "2026-11-20T15:41:25.367Z"
+	"updatedAt": "2026-12-25T15:55:50.008Z"
 }
