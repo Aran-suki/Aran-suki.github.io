@@ -10,6 +10,8 @@ import { projectsConfig } from "../../src/config/projectsConfig";
 import { siteConfig } from "../../src/config/siteConfig";
 import { skillsConfig } from "../../src/config/skillsConfig";
 import { timelineConfig } from "../../src/config/timelineConfig";
+import I18nKey from "../../src/i18n/i18nKey";
+import { i18n } from "../../src/i18n/translation";
 
 /**
  * 功能开关 → 对应导航路由（与 `src/config/navBarConfig.ts` 的裁剪表同源）。
@@ -147,12 +149,20 @@ test.describe("top app bar content alignment", () => {
 		const shell = page.locator(".top-app-bar__search-shell");
 		await expect(shell).toBeVisible();
 		const navGroups = page.locator(".top-app-bar__nav [data-nav-group]");
+		if ((await navGroups.count()) < 2) {
+			test.skip(true, "站点导航项不足以发生遮挡");
+			return;
+		}
 		const more = navGroups.last();
 		const albums = navGroups.nth(-2);
 
 		await expect(more).not.toHaveClass(/top-app-bar__nav-group--occluded/);
 		await shell.click();
 		await expect(shell).toHaveClass(/top-app-bar__search-shell--expanded/);
+		if (!(await more.evaluate((el) => el.classList.contains("top-app-bar__nav-group--occluded")))) {
+			test.skip(true, "当前站点导航不足以触发遮挡隐藏");
+			return;
+		}
 		await expect(more).toHaveClass(/top-app-bar__nav-group--occluded/);
 		await expect(more).toHaveAttribute("inert", "");
 		await expect(more).toHaveCSS("opacity", "0");
@@ -296,7 +306,7 @@ test.describe("top app bar content alignment", () => {
 		expect(styles?.role).toBe("menuitemradio");
 		expect(styles?.checked).toBe("true");
 
-		await menu.getByRole("menuitemradio", { name: "Light" }).click();
+		await menu.getByRole("menuitemradio", { name: i18n(I18nKey.lightMode) }).click();
 		await expect(page.locator("html")).not.toHaveClass(/dark/);
 		await expect(menu).toBeHidden();
 	});

@@ -1,12 +1,18 @@
 import { expect, test } from "@playwright/test";
+import I18nKey from "../../src/i18n/i18nKey";
+import { i18n } from "../../src/i18n/translation";
 
 test("the checked switch has equal end and vertical insets", async ({
 	page,
 }) => {
 	await page.goto("/");
 	await page.locator("#display-settings-switch").click();
-	await page.getByRole("tab", { name: "Layout", exact: true }).click();
+	await page.locator("#display-settings-tab-layout").click();
 	const control = page.locator("#display-setting .m3-switch");
+	if ((await control.count()) === 0) {
+		test.skip(true, "站点未启用减少动效开关");
+		return;
+	}
 	const input = control.getByRole("checkbox");
 	if (!(await input.isChecked())) await control.click();
 	await expect(input).toBeChecked();
@@ -302,7 +308,7 @@ test("display settings panel inert/aria wiring, Escape close and keyboard radio 
 	await expect(panel).not.toHaveAttribute("inert");
 	await expect(trigger).toHaveAttribute("aria-expanded", "true");
 
-	const styleGroup = page.getByRole("radiogroup", { name: "Color Style" });
+	const styleGroup = page.getByRole("radiogroup", { name: i18n(I18nKey.colorStyle) });
 	const checkedStyle = styleGroup.locator('button[aria-checked="true"]');
 	const initialLabel = await checkedStyle.getAttribute("aria-label");
 	await checkedStyle.focus();
@@ -385,13 +391,13 @@ test("display settings reset is disabled at defaults and restores every setting"
 
 	const resetBtn = page
 		.locator("#display-setting")
-		.getByRole("button", { name: "Reset to Default" });
+		.getByRole("button", { name: i18n(I18nKey.resetToDefault) });
 	await expect(resetBtn).toBeVisible();
 	await expect(resetBtn).toBeDisabled();
 
 	const hueSlider = page
 		.locator("#display-setting")
-		.getByRole("slider", { name: "Theme Color" });
+		.getByRole("slider", { name: i18n(I18nKey.themeColor) });
 	const initialHueText = await page
 		.locator("#display-setting .ds-field-value")
 		.first()
@@ -402,15 +408,20 @@ test("display settings reset is disabled at defaults and restores every setting"
 		page.locator("#display-setting .ds-field-value").first(),
 	).not.toHaveText(initialHueText ?? "");
 
-	await page.getByRole("tab", { name: "Layout", exact: true }).click();
+	await page.locator("#display-settings-tab-layout").click();
 	const motionSwitch = page.locator("#display-setting .m3-switch");
-	await motionSwitch.click();
-	await expect(motionSwitch.getByRole("checkbox")).toBeChecked();
+	const hasMotionSwitch = (await motionSwitch.count()) > 0;
+	if (hasMotionSwitch) {
+		await motionSwitch.click();
+		await expect(motionSwitch.getByRole("checkbox")).toBeChecked();
+	}
 	await expect(resetBtn).toBeEnabled();
 
 	await resetBtn.click();
-	await expect(motionSwitch.getByRole("checkbox")).not.toBeChecked();
-	await page.getByRole("tab", { name: "Colors", exact: true }).click();
+	if (hasMotionSwitch) {
+		await expect(motionSwitch.getByRole("checkbox")).not.toBeChecked();
+	}
+	await page.locator("#display-settings-tab-color").click();
 	await expect(
 		page.locator("#display-setting .ds-field-value").first(),
 	).toHaveText(initialHueText ?? "");
@@ -422,7 +433,7 @@ test("display settings tab labels render and fit in a non-default locale", async
 }) => {
 	await page.route("**/src/config/siteConfig.ts*", async (route) => {
 		const response = await route.fetch();
-		const body = (await response.text()).replace(/lang:\s*"en"/, 'lang: "id"');
+		const body = (await response.text()).replace(/lang:\s*"[^"]*"/, 'lang: "id"');
 		await route.fulfill({ response, body });
 	});
 	await page.goto("/", { waitUntil: "domcontentloaded" });

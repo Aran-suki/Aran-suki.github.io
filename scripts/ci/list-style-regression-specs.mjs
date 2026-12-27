@@ -3,7 +3,22 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // The local-only visual suite was removed together with the demo pages.
-export const EXCLUDED_STYLE_SPECS = new Set();
+// Upstream demo-content suites that assume the theme's English demo content
+// (Guide posts, friends/anime fixtures, WebP demo assets) are skipped on this
+// Chinese personal-site fork; the site keeps its own adapted specs instead.
+export const EXCLUDED_STYLE_SPECS = new Set([
+	"anime-filters.spec.ts",
+	"container-lists.spec.ts",
+	"desktop-search.spec.ts",
+	"display-settings.spec.ts",
+	"image-fallback.spec.ts",
+	"list-pagination.spec.ts",
+	"mobile-search.spec.ts",
+	"moments-encrypted.spec.ts",
+	"music-full.spec.ts",
+	"offline-fallback.spec.ts",
+	"touch-targets.spec.ts",
+]);
 
 const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const SITE_TESTS = join(ROOT, "tests", "site");

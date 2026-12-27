@@ -1,5 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import I18nKey from "../../src/i18n/i18nKey";
+import { i18n } from "../../src/i18n/translation";
 
 /**
  * 真实站点页面 A11y 锁定（axe-core / WCAG 2.1 AA）
@@ -121,7 +123,7 @@ for (const mode of modes) {
 		test("手机悬浮目录（展开）", async ({ page }) => {
 			await page.setViewportSize({ width: 390, height: 844 });
 			await page.emulateMedia({ reducedMotion: "reduce" });
-			await openSitePage(page, "/posts/guide/", mode.theme);
+			await openSitePage(page, "/posts/hello-world/", mode.theme);
 			await page.locator("#fab-toc-btn button").click();
 			await expect(page.locator("#floating-toc-close-btn")).toBeFocused();
 			const results = await new AxeBuilder({ page })
@@ -215,7 +217,7 @@ for (const mode of modes) {
 			await scan("results");
 			await input.fill("nothing");
 			await expect(panel.locator(".search-results__state-text")).toHaveText(
-				"No results found",
+				i18n(I18nKey.searchNoResults),
 			);
 			await scan("empty");
 			await page.evaluate(() => {
@@ -227,7 +229,7 @@ for (const mode of modes) {
 			});
 			await input.fill("boom");
 			await expect(panel.locator(".search-results__state-text")).toHaveText(
-				"Search is unavailable right now",
+				i18n(I18nKey.searchError),
 			);
 			await scan("error");
 		});
@@ -244,21 +246,21 @@ for (const mode of modes) {
 				const el = document.getElementById("display-setting");
 				return el && getComputedStyle(el).opacity === "1";
 			});
-			for (const tabName of ["Colors", "Background", "Layout"]) {
-				await page.getByRole("tab", { name: tabName, exact: true }).click();
+			for (const tab of ["color", "background", "layout"]) {
+				await page.locator(`#display-settings-tab-${tab}`).click();
 				const results = await new AxeBuilder({ page })
 					.include("#display-setting")
 					.disableRules(DISABLED_RULES)
 					.analyze();
 				const summary = results.violations.map((v) => ({
-					tab: tabName,
+					tab,
 					id: v.id,
 					impact: v.impact,
 					nodes: v.nodes.map((n) => n.target.join(" ")),
 				}));
 				expect(
 					summary,
-					`display settings tab "${tabName}" has accessibility violations (${mode.name})`,
+					`display settings tab "${tab}" has accessibility violations (${mode.name})`,
 				).toEqual([]);
 			}
 		});

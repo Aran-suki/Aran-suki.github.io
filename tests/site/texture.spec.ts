@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import I18nKey from "../../src/i18n/i18nKey";
+import { i18n } from "../../src/i18n/translation";
 
 test.describe("M3E Ambient Texture & Pattern System", () => {
 	test("01. 纹理图层正确挂载且具备硬件加速与穿透属性", async ({ page }) => {
@@ -126,7 +128,7 @@ test.describe("M3E Ambient Texture & Pattern System", () => {
 			});
 		}
 
-		await page.getByRole("tab", { name: "Background", exact: true }).click();
+		await page.locator("#display-settings-tab-background").click();
 
 		// 找到 topography 纹理预设按钮并点击
 		const topographyBtn = page.locator(
@@ -159,7 +161,7 @@ test.describe("M3E Ambient Texture & Pattern System", () => {
 		expect(masks.canvas).toContain("data:image/svg+xml");
 
 		// 点击重置按钮（用 data 属性定位，文案随站点语言变化）
-		const resetBtn = page.locator("#display-setting button[data-display-reset]");
+		const resetBtn = page.locator("#display-setting .ds-reset-row button");
 		await expect(resetBtn).toBeVisible();
 		await resetBtn.click();
 
@@ -233,14 +235,14 @@ test.describe("M3E Ambient Texture & Pattern System", () => {
 	test("10. 纹理浓度滑块联动、无纹理时隐藏与双击复位", async ({ page }) => {
 		await page.goto("/", { waitUntil: "domcontentloaded" });
 		await page.locator("#display-settings-switch").click();
-		await page.getByRole("tab", { name: "Background", exact: true }).click();
+		await page.locator("#display-settings-tab-background").click();
 
 		const slider = page
 			.locator("#display-setting")
-			.getByRole("slider", { name: "Texture Intensity" });
+			.getByRole("slider", { name: i18n(I18nKey.textureOpacity) });
 		await expect(slider).toBeVisible();
 		const readout = page.locator(
-			'#display-setting .ds-seg:has(input[aria-label="Texture Intensity"]) .ds-field-value',
+			'#display-setting .ds-seg:has(input[aria-label="' + i18n(I18nKey.textureOpacity) + '"]) .ds-field-value',
 		);
 		await expect(readout).toHaveText("12%");
 
@@ -261,7 +263,7 @@ test.describe("M3E Ambient Texture & Pattern System", () => {
 		await page.keyboard.press("End");
 		await expect(readout).toHaveText("25%");
 		const sliderWrap = page.locator(
-			'#display-setting .ds-seg:has(input[aria-label="Texture Intensity"]) .m3-slider',
+			'#display-setting .ds-seg:has(input[aria-label="' + i18n(I18nKey.textureOpacity) + '"]) .m3-slider',
 		);
 		await sliderWrap.click({ position: { x: 4, y: 10 } });
 		await expect(readout).toHaveText("5%");
@@ -276,16 +278,16 @@ test.describe("M3E Ambient Texture & Pattern System", () => {
 			.toBe("0.12");
 
 		await page
-			.locator('#display-setting button[role="radio"][aria-label="None"]')
+			.locator('#display-setting button[role="radio"][aria-label="' + i18n(I18nKey.texturePresetNone) + '"]')
 			.click();
 		await expect(
 			page
 				.locator("#display-setting")
-				.getByRole("slider", { name: "Texture Intensity" }),
+				.getByRole("slider", { name: i18n(I18nKey.textureOpacity) }),
 		).toHaveCount(0);
 
 		await page
-			.locator('#display-setting button[role="radio"][aria-label="Starlight"]')
+			.locator('#display-setting button[role="radio"][aria-label="' + i18n(I18nKey.texturePresetStarlight) + '"]')
 			.click();
 		await expect(slider).toBeVisible();
 		await expect(readout).toHaveText("12%");
@@ -294,14 +296,14 @@ test.describe("M3E Ambient Texture & Pattern System", () => {
 	test("11. 纹理尺寸滑块缩放纹理并随重置还原", async ({ page }) => {
 		await page.goto("/", { waitUntil: "domcontentloaded" });
 		await page.locator("#display-settings-switch").click();
-		await page.getByRole("tab", { name: "Background", exact: true }).click();
+		await page.locator("#display-settings-tab-background").click();
 
 		const scaleSlider = page
 			.locator("#display-setting")
-			.getByRole("slider", { name: "Pattern Size" });
+			.getByRole("slider", { name: i18n(I18nKey.textureScale) });
 		await expect(scaleSlider).toBeVisible();
 		const readout = page.locator(
-			'#display-setting .ds-seg:has(input[aria-label="Pattern Size"]) .ds-field-value',
+			'#display-setting .ds-seg:has(input[aria-label="' + i18n(I18nKey.textureScale) + '"]) .ds-field-value',
 		);
 		await expect(readout).toHaveText("1.0×");
 
@@ -335,10 +337,10 @@ test.describe("M3E Ambient Texture & Pattern System", () => {
 		).toBe("2.1");
 
 		await page.locator("#display-settings-switch").click();
-		await page.getByRole("tab", { name: "Background", exact: true }).click();
+		await page.locator("#display-settings-tab-background").click();
 		const retainedSlider = page
 			.locator("#display-setting")
-			.getByRole("slider", { name: "Pattern Size" });
+			.getByRole("slider", { name: i18n(I18nKey.textureScale) });
 		await retainedSlider.dblclick({ force: true });
 		await expect(readout).toHaveText("1.0×");
 		await expect
@@ -350,12 +352,12 @@ test.describe("M3E Ambient Texture & Pattern System", () => {
 			.toBe("1");
 
 		await page
-			.locator('#display-setting button[role="radio"][aria-label="None"]')
+			.locator('#display-setting button[role="radio"][aria-label="' + i18n(I18nKey.texturePresetNone) + '"]')
 			.click();
 		await expect(
 			page
 				.locator("#display-setting")
-				.getByRole("slider", { name: "Pattern Size" }),
+				.getByRole("slider", { name: i18n(I18nKey.textureScale) }),
 		).toHaveCount(0);
 	});
 });
