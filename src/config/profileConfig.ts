@@ -14,7 +14,7 @@ export const profileConfig: ProfileConfig = withUserConfig("profile", {
 	 * 例如 "assets/images/drawer.webp"（相对 src）、"/images/drawer.webp"（相对 public），
 	 * 也可以填写完整的 HTTPS 图片地址。头像和社交按钮直接复用 avatar 和 links。
 	 */
-	drawerIllustration: "assets/images/drawer.png",
+	drawerIllustration: "assets/images/drawer.avif",
 	bio: "live today？",
 	links: [
 		{

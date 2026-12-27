@@ -23,7 +23,7 @@ description: Working on the Shirone mobile navigation drawer, sidebar widgets, F
 
 ## 文章目录与阅读模式
 
-修改悬浮目录或阅读工具栏前，读 `docs/fab-system.md` 的模态交互和阅读模式契约。用 `tests/site/fab-navigation.spec.ts` 验证焦点循环、背景隔离及切页清理；用 `tests/site/toc.spec.ts` 验证侧栏锚点跳转和当前项。
+修改悬浮目录或阅读工具栏前，读 `docs/fab-system.md` 的模态交互和阅读模式契约。用 Playwright 验证焦点循环、背景隔离及切页清理，以及侧栏锚点跳转和当前项。
 
 ## 侧栏播放器
 

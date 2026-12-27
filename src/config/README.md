@@ -142,7 +142,7 @@ export const siteConfig: SiteConfig = withUserConfig("site", {
 
 点击窄屏顶栏左侧的菜单按钮打开抽屉。要调整菜单顺序、链接或折叠分组，修改 `navBarConfig.links`；要调整顶部头像、名称和社交按钮，修改 `profileConfig` 的 `avatar`、`name` 和 `links`。这些资料与侧栏资料卡共用，隐藏资料卡不会隐藏抽屉。`aboutConfig.enable` 关闭时，头像仍显示，但不再链接到关于页。
 
-`profileConfig.drawerIllustration` 默认使用 `assets/images/drawer.png`。可直接修改 `src/config/profileConfig.ts` 中的字段，或在内容仓的 `config/profile.yaml` 中覆盖：
+`profileConfig.drawerIllustration` 默认使用 `assets/images/drawer.avif`。可直接修改 `src/config/profileConfig.ts` 中的字段，或在内容仓的 `config/profile.yaml` 中覆盖：
 
 ```yaml
 drawerIllustration: "assets/images/my-drawer.webp"
