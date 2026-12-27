@@ -62,13 +62,13 @@ function writePackage(root, metadata, source) {
 }
 
 test("package-mode KaTeX rendering uses the theme's direct version and matching CSS", async () => {
-	const themeRoot = mkdtempSync(join(tmpdir(), "shirones-katex-theme-"));
-	const siteRoot = mkdtempSync(join(tmpdir(), "shirones-katex-site-"));
+	const themeRoot = mkdtempSync(join(tmpdir(), "shirone-katex-theme-"));
+	const siteRoot = mkdtempSync(join(tmpdir(), "shirone-katex-site-"));
 	roots.push(themeRoot, siteRoot);
 	mkdirSync(join(themeRoot, "src", "integration"), { recursive: true });
 	mkdirSync(join(themeRoot, "src", "utils"), { recursive: true });
 	mkdirSync(join(themeRoot, "node_modules"), { recursive: true });
-	writeFileSync(join(themeRoot, "package.json"), '{"name":"shirones"}\n');
+	writeFileSync(join(themeRoot, "package.json"), '{"name":"shirone"}\n');
 	writeFileSync(join(siteRoot, "package.json"), '{"name":"consumer"}\n');
 
 	const paths = resolvePaths(
@@ -174,7 +174,7 @@ export const renderedClasses = classes;
 		"utf8",
 	);
 
-	assert.match(directManifest.version, /^0\.18\./);
+	assert.match(directManifest.version, /^0\.19\.\d+$/);
 	assert.equal(
 		JSON.parse(readFileSync(join(nestedKatex, "package.json"), "utf8")).version,
 		"0.16.47",

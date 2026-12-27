@@ -4,7 +4,7 @@
  * A package-mode-only failure this catches: the theme imports a bare specifier
  * that is listed in `devDependencies` (or nowhere at all). Source mode works —
  * devDependencies are installed either way — so the theme builds and the tests
- * pass, while `shirones init` in a user's project dies mid-build because the
+ * pass, while `shirone init` in a user's project dies mid-build because the
  * package does not ship that dependency.
  *
  * `@iconify-json/simple-icons` was exactly this bug: a `devDependency` imported
@@ -20,9 +20,13 @@
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { builtinModules } from "node:module";
-import { extname, join, relative, resolve } from "node:path";
+import { dirname, extname, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import jsoncParser from "jsonc-parser";
 
-const ROOT = resolve(".");
+// Anchored at the script so a call from any working directory inspects the
+// same theme root.
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = join(ROOT, "src");
 const MANIFEST = join(SRC, "integration", "package.manifest.json");
 
@@ -46,11 +50,23 @@ try {
 const shippedByPackage = new Set(Object.keys(manifest.extraDependencies ?? {}));
 for (const name of shippedByPackage) declared.add(name);
 
-/** Path aliases from tsconfig `paths` — not npm packages. */
-const tsconfigText = readFileSync(join(ROOT, "tsconfig.json"), "utf8")
-	.replace(/^\s*\/\/.*$/gm, "")
-	.replace(/,(\s*[}\]])/g, "$1");
-const tsconfigPaths = JSON.parse(tsconfigText).compilerOptions?.paths ?? {};
+/** Path aliases from tsconfig `paths` — not npm packages. JSONC, since
+ * hand-stripping `//` comments corrupts string values that contain `//`. */
+const tsconfigParseErrors = [];
+const tsconfig = jsoncParser.parse(
+	readFileSync(join(ROOT, "tsconfig.json"), "utf8"),
+	tsconfigParseErrors,
+	{ allowTrailingComma: true },
+);
+if (
+	tsconfigParseErrors.length > 0 ||
+	!tsconfig ||
+	typeof tsconfig !== "object"
+) {
+	console.error("[manifest] cannot parse tsconfig.json");
+	process.exit(1);
+}
+const tsconfigPaths = tsconfig.compilerOptions?.paths ?? {};
 const aliasPrefixes = Object.keys(tsconfigPaths).map((p) =>
 	p.replace(/\*$/, ""),
 );
@@ -74,14 +90,14 @@ const isBuiltin = (spec) =>
 //                          `virtual:shirone-music-sidebar`, declared as
 //                          MUSIC_SIDEBAR_VIRTUAL_ID in src/config/integrationsConfig.ts
 //   - `#*`                 Node subpath imports
-//   - `shirones`           self-reference inside src/integration, which is the
+//   - `@matsuzakayuki/shirone` self-reference inside src/integration, which is the
 //                          package's own public name and only appears in doc
 //                          comments, never as a real import
 const isVirtual = (spec) =>
 	spec.startsWith("astro:") ||
 	spec.startsWith("virtual:") ||
 	spec.startsWith("#") ||
-	spec === "shirones";
+	spec === "@matsuzakayuki/shirone";
 
 const SCANNED = new Set([
 	".ts",
@@ -114,7 +130,7 @@ function walk(dir, acc = []) {
  * runs on every commit. Two consequences shape the implementation.
  *
  * Comments are stripped first. Prose routinely mentions specifiers in backticks
- * — `import shirones from 'shirones'` in a usage example — and a checker that
+ * — `import shirone from '@matsuzakayuki/shirone'` in a usage example — and a checker that
  * reads documentation as code buries real findings under noise.
  *
  * Type-only imports are excluded, and the decision is made **per specifier, not

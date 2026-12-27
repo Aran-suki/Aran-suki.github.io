@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import type { Plugin } from "vite";
+import { THEME_ALIASES } from "../aliases.ts";
 import { normalisePath } from "../resolve/paths.ts";
 import {
 	createOverlayTargets,
@@ -8,27 +9,15 @@ import {
 	overrideKey,
 	probe,
 } from "../resolve/registry.ts";
-import type { ResolvedShironesPaths } from "../types.ts";
+import type { ResolvedShironePaths } from "../types.ts";
 
 export interface OverlayPluginOptions {
-	paths: ResolvedShironesPaths;
-	/** Explicit component override map from `ShironesOptions.components`. */
+	paths: ResolvedShironePaths;
+	/** Explicit component override map from `ShironeOptions.components`. */
 	components?: Record<string, string>;
 	/** Compiled override registry (mutable; the integration rebuilds it in dev). */
 	registryRef: OverrideRegistryRef;
 }
-
-/** Theme path aliases, mapped to sub-directories of the package `src/`. */
-const ALIAS_MAP: [string, string][] = [
-	["@components/", "components/"],
-	["@utils/", "utils/"],
-	["@layouts/", "layouts/"],
-	["@i18n/", "i18n/"],
-	["@constants/", "constants/"],
-	["@assets/", "assets/"],
-	// `@/` is the broadest pattern and must be tested last.
-	["@/", ""],
-];
 
 /** Split a Vite id into its path and query (`?raw`, `?url`, `?astro&type=…`). */
 function splitQuery(id: string): [string, string] {
@@ -42,12 +31,12 @@ function splitQuery(id: string): [string, string] {
  * It deliberately resolves candidates itself instead of delegating to
  * `this.resolve()`. An earlier version round-tripped every specifier through
  * the resolver so it could inspect the final path; that also intercepted bare
- * package specifiers such as `shirones/collections` and broke them. Now the
+ * package specifiers such as `@matsuzakayuki/shirone/collections` and broke them. Now the
  * plugin only reacts to the two shapes that can possibly reference theme
  * internals — alias imports and relative imports from inside the package —
  * and returns `null` for everything else, leaving Vite's resolution untouched.
  */
-export function shironesOverlay(options: OverlayPluginOptions): Plugin {
+export function shironeOverlay(options: OverlayPluginOptions): Plugin {
 	const { paths, components = {}, registryRef } = options;
 	const targets = createOverlayTargets(paths);
 	const packageSrc = normalisePath(paths.packageSrc);
@@ -58,7 +47,7 @@ export function shironesOverlay(options: OverlayPluginOptions): Plugin {
 		const target = resolve(paths.projectRoot, value);
 		if (!existsSync(target)) {
 			throw new Error(
-				`[shirones] Component override "${key}" points at "${value}", which does not exist ` +
+				`[shirone] Component override "${key}" points at "${value}", which does not exist ` +
 					`(resolved to ${target}).`,
 			);
 		}
@@ -90,7 +79,7 @@ export function shironesOverlay(options: OverlayPluginOptions): Plugin {
 
 	/** Map an alias specifier onto an absolute path inside the package. */
 	function resolveAlias(source: string): string | null {
-		for (const [prefix, sub] of ALIAS_MAP) {
+		for (const [prefix, sub] of THEME_ALIASES) {
 			if (!source.startsWith(prefix)) continue;
 			return join(paths.packageSrc, sub, source.slice(prefix.length));
 		}
@@ -108,7 +97,7 @@ export function shironesOverlay(options: OverlayPluginOptions): Plugin {
 	}
 
 	return {
-		name: "shirones:overlay",
+		name: "shirone:overlay",
 		enforce: "pre",
 
 		resolveId(source, importer) {

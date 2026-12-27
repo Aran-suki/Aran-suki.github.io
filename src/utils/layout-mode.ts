@@ -9,10 +9,12 @@
  *   从旧位置平移到新位置（transform-only 的 FLIP，M3E Expressive 的
  *   「切换即动效」表达），prefers-reduced-motion 时直接跳变。
  */
+
 import { postListConfig } from "@/config/postListConfig";
 import type { PostListMode } from "@/types/postListConfig";
-import { packMasonry, setupMasonry } from "./masonry";
+import { packMasonry } from "./masonry";
 import { flipFromRect, prefersReducedMotion } from "./motion";
+import { readPreference, writePreference } from "./preferences-storage";
 
 const MODE_KEY = "post-list-mode";
 
@@ -31,13 +33,12 @@ export function defaultMode(): PostListMode {
 
 /** 访客偏好：localStorage 无有效值时回退站点默认 */
 export function getStoredMode(): PostListMode {
-	const value =
-		typeof localStorage === "undefined" ? null : localStorage.getItem(MODE_KEY);
+	const value = readPreference(MODE_KEY);
 	return value === "list" || value === "grid" ? value : defaultMode();
 }
 
 export function storeMode(mode: PostListMode): void {
-	localStorage.setItem(MODE_KEY, mode);
+	writePreference(MODE_KEY, mode);
 }
 
 function setModeClasses(container: HTMLElement, mode: PostListMode): void {
@@ -50,12 +51,10 @@ function setModeClasses(container: HTMLElement, mode: PostListMode): void {
 export function applyStoredLayoutMode(container: HTMLElement | null): void {
 	if (!container) return;
 	setModeClasses(container, getStoredMode());
-	// 新容器需要重新挂接瀑布流（ResizeObserver 绑在旧容器上会随之失效）
-	setupMasonry(container);
 }
 
 /**
- * 切换布局模式并播放 FLIP 重排（400ms = --m3e-duration-long）。
+ * 切换布局模式并播放 FLIP 重排（flipFromRect 默认 400ms = --m3e-duration-long）。
  * grid 模式切换后重新做最短列打包（span/列定位），卡片从旧位置平滑
  * 平移到新位置（位移播放走 motion.ts 的 flipFromRect 共享原语）；
  * reduced-motion 时不播放动画直接切换。
@@ -70,6 +69,6 @@ export function flipToMode(container: HTMLElement, mode: PostListMode): void {
 	packMasonry(container);
 	if (prefersReducedMotion()) return;
 	for (const [index, card] of cards.entries()) {
-		flipFromRect(card, before[index], 400);
+		flipFromRect(card, before[index]);
 	}
 }

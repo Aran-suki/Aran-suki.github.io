@@ -77,8 +77,8 @@ svelte({
 
 **解法**：
 - 静态 SSR 场景：一律用 `<Icon icon="prefix:name" />`（`atoms/display/Icon.svelte`，别名 `@iconify/svelte`），**禁止**直接导入 `@iconify/svelte/dist/Icon.svelte` 这类在线组件；
-- 需要水合的 Svelte 场景：同一个 `Icon.svelte` 照样可用，它经 `OfflineIcon` 消费 `src/generated/local-icon-collections.ts`，禁止业务组件直接导入在线 Iconify 组件；
-- 新增或改名图标后确认图标名真实存在（`src/generated/local-icon-collections.ts` 会自动重算），无效图标名必须修正，不能依赖网络回退；
+- 需要水合的 Svelte 场景：同一个 `Icon.svelte` 照样可用，它经 `OfflineIcon` 消费虚拟模块 `virtual:shirone-icons`，禁止业务组件直接导入在线 Iconify 组件；
+- 新增或改名图标后确认图标名真实存在（图标集合会自动重算）。无效图标名只会得到一条警告并渲染为空，不会让构建失败，所以必须自己修正，不能依赖网络回退；主题自身 `src/` 下的无效图标名由 `tests/local-icons.test.mjs` 拦截；
 - 组件 scoped CSS 里 `> :global(svg)` 会强制覆盖 children 图标的尺寸（如强制 24px 覆盖调用方 `text-[1.25rem]`）——尺寸规则只应作用于 `icon` prop 模式的图标容器（`.m3-icon-button__icon`），children 图标尺寸由调用方 class 控制。
 
 **防回归**：`tests/site/icons.spec.ts` 断言真实页面（首页/侧栏/文章页）SSR 输出 svg 可见，并检查初始页面不请求 Iconify API；静态场景改回 `icon` prop 或交互场景绕过离线包装都会变红。
@@ -118,6 +118,26 @@ svelte({
 - 单类规则（`&__xx`）照常写；
 - 需要后代/子级选择器时，把宿主类放到模板内的真实元素上（如内层 `<div class="anime-section">`），或用 `:global(.宿主类)` 声明跨边界（容器查询宿主即用此法：`:global(.anime-section){container-type:inline-size}`）；
 - 跨组件边界覆盖子组件内部类，统一 `:global(.子类)`，规则集中在布局拥有方（见 AnimeSection 的 list 模式）。
+
+---
+
+### 1.9 npm 包模式下 dev 的依赖预打包绕过 overlay
+
+**现象**：包模式项目 `astro dev` 的水合文案回落英文（`Search`、`1 friend`），同一页的 SSR 与 `astro build` 却是中文。
+
+**根因**：`@components/…`、`@/config/…` 在包模式解析到 `node_modules`，Vite 依赖扫描器把它们当第三方依赖预打包；预打包不走插件管道，`shirone:overlay` 从未生效，island 读到包内默认配置。`astro build` 不预打包，所以只有 dev 不一致。
+
+**解法**：包模式下把 `ALIAS_NAMESPACES`（由 `src/integration/aliases.ts#THEME_ALIASES` 派生）写进 `optimizeDeps.exclude`；源码模式不需要。回归见 `tests/paths.test.mjs` 的 `prebundleExclude`。
+
+---
+
+### 1.10 Tooltip 气泡挂到 body，在原生模态 `<dialog>`（showModal）里会被 top layer 遮挡
+
+**现象**：`<Tooltip>` 在侧栏正常弹出，但放进用 `Dialog`（内部调用 `showModal()`）打开的弹窗里后，气泡 DOM 存在、`--open` 类与 `opacity` 也生效，页面上却看不见；用 `document.elementFromPoint` 命中的是弹窗内部元素而不是气泡。
+
+**根因**：`Tooltip.svelte` 在 `onMount` 把气泡节点移动到 `document.body` 并靠 `z-index` 定位；原生 `showModal()` 的 `<dialog>` 渲染在浏览器 **top layer**，普通文档流里的元素无论设多大 `z-index` 都在它下面。Playwright 的 `toHaveCSS("opacity", "1")` 只查自身样式，不会发现被顶层遮挡。
+
+**解法**：原生模态弹窗内的覆盖层或提示，直接渲染在弹窗组件 DOM 内部（绝对定位在被覆盖区域内部，不走 `document.body` 挂载），或复用弹窗内可见的结构内组件。若断言弹窗内覆盖层未被遮挡，断言它位于弹窗内部（`el.closest("dialog")` 非空）且尺寸/矩形与目标容器吻合，不要只断言 `opacity`。
 
 ---
 
@@ -169,6 +189,36 @@ svelte({
 
 ---
 
+### 2.5 Stylus 内置 `min()`/`max()` 会把 CSS `calc()` 当数值比较
+
+**现象**：在 Svelte `<style lang="stylus">` 里写 `width: max(0px, calc(var(--x) - 0.5rem))`，Vite 预处理阶段报 `cannot coerce calc(...) to unit`，组件编译失败，Playwright 等到 webServer 超时。
+
+**根因**：Stylus 自带 `min`/`max` 数学函数（`stylus/lib/functions/index.styl`），解析参数时尝试做单位比较；CSS `calc()` 不是 Stylus 可强制的单位。
+
+**解法**：用 `unquote("max(0px, calc(var(--x) - 0.5rem))")` 原样透传给 CSS；`calc()` 与 `var()` 混用时统一走 `unquote()`，不要直接写进 Stylus 函数调用。改完可用 `stylus.render()` 单独编译 `<style>` 快速验证，避免白等 dev server。
+
+---
+
+### 2.6 Stylus 把空格斜杠语法的 `rgb(r g b / alpha)` 编译成不透明 `#hex`
+
+**现象**：在 `.ts` 内联 Stylus 字符串里写 `border: 1px solid rgb(0 0 0 / 0.32)`，编译产物变成 `border: 1px solid #000`，透明度丢失变成纯黑线。
+
+**根因**：Stylus 自带颜色解析器对现代空格+斜杠语法的 `rgb()` 解析会丢掉 alpha 分量并输出十六进制颜色字面量；逗号分隔的旧写法或未知函数（`color-mix(...)`）不会被同样改写，但 `unquote()` 最稳妥。
+
+**解法**：半透明黑白色叠加用 `unquote('rgb(0 0 0 / 0.32)')` 原样透传；内联 Stylus 改完用 `stylus.render()` 直接检查编译后的 CSS 值，不要只看源码。
+
+---
+
+### 2.7 Stylus 把嵌套 `:is()` 里的伪类逗号拆成带父前缀的新分支
+
+**现象**：在 `.music-player` 块内写 `.music-player__cover:is(:focus-visible, :active, [data-pressed])`，编译结果变成 `.music-player .music-player__cover:is(:focus-visible, .music-player :active, .music-player [data-pressed])`——`:active` 与 `[data-pressed]` 分支内部多出祖先选择器，永远匹配不到元素，且规则不报错、静默失效。
+
+**根因**：Stylus 的选择器解析器把 `:is(...)` 括号内的逗号当成选择器列表分隔符，对以伪类 `:` 开头的后续分支自动拼上外层父选择器。
+
+**解法**：在 Stylus（尤其是嵌套块内）避免写含伪类/复合选择器逗号列表的 `:is()`；直接写成顶层的普通逗号分隔选择器（如 `.a:focus-visible, .a:active, .a[data-pressed]`）。改完用 `stylus.render()` 检查 `:is(...)` 括号内是否出现了父类名。
+
+---
+
 ## 3. 组件结构
 
 ### 3.1 不要用整个 `<a>` 包卡片
@@ -184,7 +234,7 @@ svelte({
 - 原子不得 import 任何组件，只消费 token；
 - 分子禁止 import 有机体；有机体间禁止平铺互相引用；
 - 跨目录引用一律 `@components/<层>/<文件>`，禁止 `../../` 相对链；
-- 数据获取（pagefind、`getSortedPosts`）、持久化（localStorage）属于有机体；原子/分子不做。
+- 数据获取（pagefind、`getListedPosts`）、持久化（localStorage）属于有机体；原子/分子不做。
 
 详见 `docs/atomic-structure.md`。
 
@@ -573,7 +623,7 @@ snapshotPathTemplate: "{snapshotDir}/{testFileDir}/{testFileName}-snapshots/{arg
 
 ### 11.1 「能不能解析」和「会不会被发现」是两件事
 
-**现象**：想把 `@iconify-json/*` 从 peer 依赖下沉成 `shirones` 自己的依赖，这样用户 `package.json` 里就不用列图标集。把包从 `devDependencies` 挪进 `dependencies`、删掉 `package.manifest.json` 的 `extraDependencies` 条目，一切静态检查全绿，但真按包模式装出来，每个图标都抛 `Unable to locate the "material-symbols" icon set!`。
+**现象**：想把 `@iconify-json/*` 从 peer 依赖下沉成 `shirone` 自己的依赖，这样用户 `package.json` 里就不用列图标集。把包从 `devDependencies` 挪进 `dependencies`、删掉 `package.manifest.json` 的 `extraDependencies` 条目，一切静态检查全绿，但真按包模式装出来，每个图标都抛 `Unable to locate the "material-symbols" icon set!`。
 
 **根因**：`astro-icon` 有两个独立环节，容易被「依赖解析」的直觉混为一谈：
 
@@ -587,7 +637,7 @@ snapshotPathTemplate: "{snapshotDir}/{testFileDir}/{testFileName}-snapshots/{arg
 - **终局（已落地）**：彻底删掉 `astro-icon`，改由 `vite/icon/collections.ts` 用
   `createRequire(import.meta.url)` 在**包内部**解析并摇出小集合，`Icon.svelte` +
   `@shirone/iconify-offline` 消费。这条链路没有发现环节，所以四个图标集现在是
-  shirones 的普通 `dependencies`，用户 `package.json` 里一个都不用写。
+  shirone 的普通 `dependencies`，用户 `package.json` 里一个都不用写。
   `src/icons/*.svg` 的 `local` 集合也由同一模块接管（`collectLocalIcons`），
   `Icon.svelte` 对裸名回退 `local:` 前缀以保持 astro-icon 时代的调用写法。
   代价是放弃 astro-icon 的 symbol/use 复用——实测全站 HTML 只涨 0.65%
@@ -598,7 +648,7 @@ snapshotPathTemplate: "{snapshotDir}/{testFileDir}/{testFileName}-snapshots/{arg
 
 **教训（可迁移）**：pnpm 的严格布局下，「主题的依赖在主题内部能不能解析」和「消费方要不要在别处查它」是两个问题，且只有读消费方源码才能知道后者。any 依赖下沉前，先确认消费方是按文件系统走还是按清单查——按清单查的（`astro-icon` 查用户 `package.json`）永远下不去，除非把消费方换掉。
 
-**验证方式**：不要用「`astro check` 过了 + `check:package-manifest` 过了」当下沉的证据。必须真装一次：流水线 `pnpm templates && pnpm build` 产出 tarball → 临时目录 `pnpm add file:…` → `shirones init` → `pnpm build` → 数 `dist/` 里 svg 是否渲染、数据量是否符合预期。本仓库 `icons.spec.ts` 的 5 条用例中 4 条在干净 `work` 分支上也会因 `networkidle` 点击超时而失败，**不能**用它单独证明回归；要和未改动提交跑同一 spec 对比。
+**验证方式**：不要用「`astro check` 过了 + `check:package-manifest` 过了」当下沉的证据。必须真装一次：流水线 `pnpm templates && pnpm build` 产出 tarball → 临时目录 `pnpm add file:…` → `shirone init` → `pnpm build` → 数 `dist/` 里 svg 是否渲染、数据量是否符合预期。本仓库 `icons.spec.ts` 的 5 条用例中 4 条在干净 `work` 分支上也会因 `networkidle` 点击超时而失败，**不能**用它单独证明回归；要和未改动提交跑同一 spec 对比。
 
 ### 11.2 并发跑多个重型构建会把验证阶段打成假失败
 
@@ -658,12 +708,12 @@ snapshotPathTemplate: "{snapshotDir}/{testFileDir}/{testFileName}-snapshots/{arg
 而包验证实际使用的是所配置的仓库/ref，不一定是正在开发的那条分支。
 
 **解法**：先用 `workspace/.synced-sha` 确认本次包构建实际同步的提交。要验证尚未合并的
-改动时，显式设置发布流水线的 `SHIRONES_UPSTREAM_REPO` 和 `SHIRONES_UPSTREAM_REF`，再运行
+改动时，显式设置发布流水线的 `SHIRONE_UPSTREAM_REPO` 和 `SHIRONE_UPSTREAM_REF`，再运行
 模板、打包与验证；不要仅凭目录名或分支名推断产物来自哪里：
 
 ```bash
-SHIRONES_UPSTREAM_REPO=<repository-url> \
-SHIRONES_UPSTREAM_REF=<branch-or-commit> \
+SHIRONE_UPSTREAM_REPO=<repository-url> \
+SHIRONE_UPSTREAM_REF=<branch-or-commit> \
 pnpm templates && pnpm build && pnpm validate
 ```
 

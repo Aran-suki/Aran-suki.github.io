@@ -11,6 +11,7 @@ import { join } from "node:path";
 import test, { after } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+	buildIconCollections,
 	collectLocalIcons,
 	ICON_PREFIXES,
 } from "../src/integration/vite/icon/collections.ts";
@@ -18,7 +19,7 @@ import {
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
 
-const dir = mkdtempSync(join(tmpdir(), "shirones-local-icons-"));
+const dir = mkdtempSync(join(tmpdir(), "shirone-local-icons-"));
 
 after(() => {
 	rmSync(dir, { recursive: true, force: true });
@@ -47,6 +48,14 @@ test("the allow-list is exactly the four sets the theme references", () => {
 		"material-symbols",
 		"simple-icons",
 	]);
+});
+
+test("every icon the theme references exists in an installed set", () => {
+	// An unknown name only warns at build time, because in a user's project
+	// the textual scan cannot tell a reference from a mention. The theme's own
+	// source has no such excuse, so a typo here fails this test instead.
+	const { unknown } = buildIconCollections({ roots: [join(ROOT, "src")] });
+	assert.deepEqual(unknown, []);
 });
 
 test("a missing directory yields no collection", () => {

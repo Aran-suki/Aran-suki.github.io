@@ -10,7 +10,8 @@ import {
 import { createRequire } from "node:module";
 import { join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { ResolvedShironesPaths } from "../types.ts";
+import { aliasPattern, THEME_ALIASES } from "../aliases.ts";
+import type { ResolvedShironePaths } from "../types.ts";
 import { normalisePath } from "./paths.ts";
 import {
 	createOverlayTargets,
@@ -28,7 +29,7 @@ import {
  * override rules the Vite plugin uses, and import the result.
  *
  * The bundle is self-contained (npm dependencies are inlined) and written to
- * `<projectRoot>/.shirones/loaded/`, keyed by a hash of its own contents so
+ * `<projectRoot>/.shirone/loaded/`, keyed by a hash of its own contents so
  * repeated builds reuse it.
  */
 
@@ -66,22 +67,12 @@ export function probeFile(base: string): string | null {
 	return null;
 }
 
-const ALIAS_MAP: Record<string, string> = {
-	"@/": "",
-	"@components/": "components/",
-	"@utils/": "utils/",
-	"@layouts/": "layouts/",
-	"@i18n/": "i18n/",
-	"@constants/": "constants/",
-	"@assets/": "assets/",
-};
-
 /**
  * esbuild plugin mirroring the Vite overlay so Node-side and browser-side
  * resolve to the same files.
  */
 function overlayEsbuildPlugin(
-	paths: ResolvedShironesPaths,
+	paths: ResolvedShironePaths,
 	registryRef?: OverrideRegistryRef,
 ) {
 	const targets = createOverlayTargets(paths);
@@ -94,18 +85,19 @@ function overlayEsbuildPlugin(
 			: (resolveOverride(targets, absolute) ?? absolute);
 
 	return {
-		name: "shirones-overlay",
+		name: "shirone-overlay",
 		// biome-ignore lint/suspicious/noExplicitAny: esbuild's PluginBuild type is not imported to keep this file dependency-light.
 		setup(build: any) {
 			// Theme path aliases (`@/config/...`, `@utils/...`, ...).
 			build.onResolve(
 				{
-					filter:
-						/^@(\/|components\/|utils\/|layouts\/|i18n\/|constants\/|assets\/)/,
+					filter: new RegExp(
+						`^(?:${THEME_ALIASES.map(([prefix]) => aliasPattern(prefix)).join("|")})`,
+					),
 				},
 				// biome-ignore lint/suspicious/noExplicitAny: see above.
 				(args: any) => {
-					for (const [prefix, sub] of Object.entries(ALIAS_MAP)) {
+					for (const [prefix, sub] of THEME_ALIASES) {
 						if (!args.path.startsWith(prefix)) continue;
 						const target = join(
 							paths.packageSrc,
@@ -184,11 +176,46 @@ function overlayEsbuildPlugin(
 				path: args.path,
 				external: true,
 			}));
+
+			// A plugin script may import what the theme itself depends on
+			// (`hastscript`, `unist-util-visit`, …). In the theme's repository
+			// those sit in the project's own `node_modules`; under pnpm's strict
+			// layout an installed theme's dependencies are invisible from the
+			// project. Retry from the package, so a script that works in one mode
+			// works in the other. Same idea as `vite/fallback-resolver.ts`.
+			//
+			// Registered last and limited to importers under the scripts
+			// directory: config modules resolve exactly as before.
+			const scriptsRoot = normalisePath(paths.scriptsDir);
+			// biome-ignore lint/suspicious/noExplicitAny: see above.
+			build.onResolve({ filter: /^[^./]/ }, async (args: any) => {
+				if (args.pluginData?.shironeFallback) return undefined;
+				const dir = normalisePath(args.resolveDir);
+				if (dir !== scriptsRoot && !dir.startsWith(`${scriptsRoot}/`)) {
+					return undefined;
+				}
+				const retry = {
+					kind: args.kind,
+					pluginData: { shironeFallback: true },
+				};
+				const direct = await build.resolve(args.path, {
+					...retry,
+					resolveDir: args.resolveDir,
+				});
+				if (direct.errors.length === 0) return undefined;
+				const fallback = await build.resolve(args.path, {
+					...retry,
+					resolveDir: paths.packageRoot,
+				});
+				return fallback.errors.length === 0
+					? { path: fallback.path, external: fallback.external }
+					: undefined;
+			});
 		},
 	};
 }
 
-function outputDir(paths: ResolvedShironesPaths): string {
+function outputDir(paths: ResolvedShironePaths): string {
 	const dir = join(paths.cacheDir, "loaded");
 	mkdirSync(dir, { recursive: true });
 	return dir;
@@ -198,7 +225,7 @@ function outputDir(paths: ResolvedShironesPaths): string {
  * Bundle `entry` (applying user overrides) and import the result.
  */
 export async function loadModuleFile(
-	paths: ResolvedShironesPaths,
+	paths: ResolvedShironePaths,
 	entry: string,
 	cacheKey: string = entry,
 	registryRef?: OverrideRegistryRef,
@@ -206,6 +233,34 @@ export async function loadModuleFile(
 	const cached = cache.get(cacheKey);
 	if (cached) return cached;
 
+	const { module } = await bundleAndImport(paths, entry, cacheKey, registryRef);
+	cache.set(cacheKey, module);
+	return module;
+}
+
+/**
+ * Like `loadModuleFile`, but never served from the in-process cache, and
+ * returning a digest of the bundle: of the file and everything it imports.
+ *
+ * For plugin scripts. They are read once per Astro start, so the cache would
+ * only ever hand a restarted dev server the script it was restarted to drop;
+ * and the digest is how a changed script invalidates Astro's content cache.
+ */
+export async function loadModuleFileFresh(
+	paths: ResolvedShironePaths,
+	entry: string,
+	cacheKey: string,
+	registryRef?: OverrideRegistryRef,
+): Promise<{ module: LoadedModule; digest: string }> {
+	return bundleAndImport(paths, entry, cacheKey, registryRef);
+}
+
+async function bundleAndImport(
+	paths: ResolvedShironePaths,
+	entry: string,
+	cacheKey: string,
+	registryRef?: OverrideRegistryRef,
+): Promise<{ module: LoadedModule; digest: string }> {
 	const { build } = await import("esbuild");
 	let result: Awaited<ReturnType<typeof build>>;
 	try {
@@ -226,8 +281,8 @@ export async function loadModuleFile(
 			// provide one.
 			banner: {
 				js:
-					"import { createRequire as __shironesCreateRequire } from 'node:module';\n" +
-					"const require = __shironesCreateRequire(import.meta.url);",
+					"import { createRequire as __shironeCreateRequire } from 'node:module';\n" +
+					"const require = __shironeCreateRequire(import.meta.url);",
 			},
 			plugins: [overlayEsbuildPlugin(paths, registryRef)],
 		});
@@ -236,7 +291,7 @@ export async function loadModuleFile(
 		// typo in a user's own config reads as *their* file failing rather than
 		// as something breaking inside the theme.
 		throw new Error(
-			`[shirones] Failed to bundle "${cacheKey}" from ${entry}:\n` +
+			`[shirone] Failed to bundle "${cacheKey}" from ${entry}:\n` +
 				`  ${(error as Error).message}`,
 			{ cause: error },
 		);
@@ -250,8 +305,7 @@ export async function loadModuleFile(
 	pruneStaleBundles(paths, prefix, file);
 
 	const module = (await import(pathToFileURL(file).href)) as LoadedModule;
-	cache.set(cacheKey, module);
-	return module;
+	return { module, digest: hash };
 }
 
 /**
@@ -260,10 +314,10 @@ export async function loadModuleFile(
  * Every distinct bundle gets its own content-hashed filename so Node's ESM
  * cache can never hand back a stale module — but nothing removed the ones it
  * replaced, so a dev session with frequent config edits left one file per edit
- * in `<projectRoot>/.shirones/loaded/` indefinitely.
+ * in `<projectRoot>/.shirone/loaded/` indefinitely.
  */
 function pruneStaleBundles(
-	paths: ResolvedShironesPaths,
+	paths: ResolvedShironePaths,
 	prefix: string,
 	keep: string,
 ): void {
@@ -296,7 +350,7 @@ function sanitise(value: string): string {
  * @param name module name without extension, e.g. `"siteConfig"`
  */
 export async function loadConfigModule(
-	paths: ResolvedShironesPaths,
+	paths: ResolvedShironePaths,
 	name: string,
 	registryRef?: OverrideRegistryRef,
 ): Promise<LoadedModule> {
@@ -306,10 +360,10 @@ export async function loadConfigModule(
 
 	if (!entry) {
 		throw new Error(
-			`[shirones] Could not find config module "${name}".\n` +
+			`[shirone] Could not find config module "${name}".\n` +
 				`  Looked in: ${paths.configDir}\n` +
 				`         and: ${join(paths.packageSrc, "config")}\n` +
-				"  Run `npx shirones init` to scaffold the default configuration.",
+				"  Run `npx shirone init` to scaffold the default configuration.",
 		);
 	}
 	return loadModuleFile(paths, entry, `config:${name}`, registryRef);
@@ -317,12 +371,12 @@ export async function loadConfigModule(
 
 /** Load a module that ships with the package (never user-provided). */
 export async function loadPackageModule(
-	paths: ResolvedShironesPaths,
+	paths: ResolvedShironePaths,
 	relativePath: string,
 ): Promise<LoadedModule> {
 	const entry = probeFile(join(paths.packageSrc, relativePath));
 	if (!entry) {
-		throw new Error(`[shirones] Package module not found: src/${relativePath}`);
+		throw new Error(`[shirone] Package module not found: src/${relativePath}`);
 	}
 	return loadModuleFile(paths, entry, `pkg:${relativePath}`);
 }

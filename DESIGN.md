@@ -500,7 +500,7 @@ Depth is established primarily through **tonal surface elevation** and secondari
 - **Level 5 (12dp, +14% primary tint)**: Highest priority modal focus states.
 
 ### Shadow Layering
-Shadows are calculated dynamically against `--mc-shadow` with low-opacity multi-layer blur to ensure natural separation without muddy dark rings. Heavy drop shadows, decorative glows, and frosted glass (glassmorphism) effects are strictly avoided: readability of text remains paramount.
+Shadows are calculated dynamically against `--mc-shadow` with low-opacity multi-layer blur to ensure natural separation without muddy dark rings. Heavy drop shadows, decorative glows, and frosted glass (glassmorphism) effects are strictly avoided: readability of text remains paramount. The only exception is `backdrop-filter` blur on small badges/scrims over cover imagery (e.g., rating and count badges), where it protects legibility over arbitrary images; shell chrome and panels never use blur.
 
 ## Shapes
 
@@ -540,16 +540,16 @@ Components follow atomic design layering (`atoms/ → molecules/ → organisms/ 
 
 ### Containment & Display
 - **Card**: Filled (`surface-container-highest`), elevated (`surface-container-low` + Level 1), and outlined (`surface` + `outline-variant`) variants. Rounded to 16px (`--shape-corner-l`).
-- **PostCard**: Editorial card primitive combining metadata, responsive cover imagery (28% desktop width), title link, and reading metrics without nested interactive anchor tags.
+- **PostCard**: Editorial card primitive combining metadata, responsive cover imagery (38% column in desktop lists, above the text in grids and on phones, with edge-to-edge artwork fading only toward the text), title link, and reading metrics without nested interactive anchor tags.
 - **Divider**: 1px `outline-variant` rule.
 
 ### Navigation & Search
-- **Top App Bar**: 64dp persistent header providing site brand, search trigger, and navigation links.
+- **Top App Bar**: 64dp persistent header on solid `surface` (scrolled: `surface-container` + hairline `outline-variant`, no blur/glass overlay) providing site brand, navigation links with `secondary-container` pill active states, a collapsible pill search bar (40dp icon expands to a `surface-container-high` pill on focus; white translucent pill over the banner instead of a solid surface), and `surface-container` dropdown menu with 24px container corner and full-pill selected items. Home/Archive links live in the top bar; CategoryBar below only lists category chips to avoid duplicate navigation.
 - **Navigation Bar / Rail**: Bottom navigation for compact viewports; vertical rail for medium screens.
 - **Search Bar & Search View**: Docked 56dp search bar with smooth animated expansion to docked or full-screen search view with history, suggestion keyboard navigation, and zero bundle impact when closed.
 
 ### Input & Feedback
-- **TextField**: Filled (`--field-filled-bg`: surface-container-high in light mode, surface-bright in dark mode, + bottom active indicator) and Outlined (1px outline-variant + 2px primary focus) variants with floating labels and assistive helper/error text.
+- **TextField**: Filled (`--field-filled-bg`: surface-container-high in light mode, surface-bright in dark mode, + bottom active indicator) and Outlined (1px outline + 2px primary focus) variants with floating labels and assistive helper/error text.
 - **Select & Autocomplete**: M3 compliant dropdowns with anchored elevation and typeahead navigation.
 - **Switch, Checkbox, Radio**: Fully accessible selection controls with animated glyph transitions.
 - **Chips**: Assist, filter, input, and suggestion chips in 32px height with full pill rounding.

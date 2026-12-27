@@ -3,10 +3,11 @@
 /**
  * Shirone CLI.
  *
- *   npx shirones init            scaffold config, content and static assets
- *   npx shirones init --update   restore missing files on an existing project
- *   npx shirones init --force    replace template files after backing them up
- *   npx shirones info            detailed status and drift report
+ *   npx shirone init            scaffold config, content and static assets
+ *   npx shirone init --update   restore missing files on an existing project
+ *   npx shirone init --public   re-add missing static assets under public/
+ *   npx shirone init --force    replace template files after backing them up
+ *   npx shirone info            detailed status and drift report
  *
  * The command does not rely on dependencies in the user's project. Its
  * `jsonc-parser` dependency ships with this package and loads only when init
@@ -14,17 +15,28 @@
  */
 
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import {
 	cp,
+	lstat,
 	mkdir,
 	readdir,
 	readFile,
+	realpath,
 	rename,
 	writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import {
+	basename,
+	dirname,
+	isAbsolute,
+	join,
+	relative,
+	resolve,
+	sep,
+} from "node:path";
 import { fileURLToPath } from "node:url";
 // Shared with `src/integration/verify-peers.ts`. See `version-range.mjs`
 // for why it is a `.mjs` and not a `.ts`.
@@ -35,7 +47,7 @@ const TEMPLATE_DIR = join(PACKAGE_ROOT, "template");
 const CWD = process.cwd();
 
 /** Directory holding user content. Fixed by convention, matches the package name. */
-const CONTENT_ROOT = "shirones";
+const CONTENT_ROOT = "shirone";
 
 const colours = {
 	reset: "\u001b[0m",
@@ -61,9 +73,9 @@ const log = {
 async function readPackageName() {
 	try {
 		const raw = await readFile(join(PACKAGE_ROOT, "package.json"), "utf8");
-		return JSON.parse(raw).name ?? "shirones";
+		return JSON.parse(raw).name ?? "shirone";
 	} catch {
-		return "shirones";
+		return "shirone";
 	}
 }
 
@@ -90,9 +102,9 @@ async function printCliNotice() {
 	const pmPin = (await readPackageManager()) ?? "pnpm";
 	console.log(`
 ${colours.bold}Shirone${colours.reset} · package manager
-${colours.dim}  shirones uses ${pmPin} — the version shipped with this release.
+${colours.dim}  shirone uses ${pmPin} — the version shipped with this release.
   \`init\` sets up pnpm projects only; if npm or yarn is your jam, please migrate manually. Your lockfile, your adventure.
-  If you like the project, give https://github.com/yCENzh/shirones a star. It helps keep the maintainer's terminal pleasantly quiet.${colours.reset}
+  If you like the project, give https://github.com/LyraVoid/Shirone-NPM a star. It helps keep the maintainer's terminal pleasantly quiet.${colours.reset}
 `);
 }
 
@@ -123,14 +135,14 @@ async function copyEntry(from, to, { force, quiet = false }) {
 /**
  * Copy a directory into the project without clobbering what is already there.
  *
- * `copyEntry` is all-or-nothing, which is right for `shirones/` but wrong for
+ * `copyEntry` is all-or-nothing, which is right for `shirone/` but wrong for
  * `public/`: `pnpm create astro` always leaves a `public/favicon.svg` behind, so
  * a directory-level "already exists" check silently dropped every one of the
  * theme's static assets — favicons, banners, album demos — and the first hint
  * was a deployed site missing images.
  *
  * Existing files are kept unless --force. Forced replacements are moved to
- * `.shirones-backup/` first, so even an explicit refresh never destroys the
+ * `.shirone-backup/` first, so even an explicit refresh never destroys the
  * previous copy.
  */
 async function mergeDirectory(from, to, { force }) {
@@ -169,6 +181,22 @@ async function mergeDirectory(from, to, { force }) {
 		log.ok(`${label} (${added} files${kept ? `, ${kept} kept` : ""})`);
 	}
 	return { added, kept };
+}
+
+/**
+ * Re-add the template's static assets that are absent from `public/`, keeping
+ * every file that is already there.
+ *
+ * Only a first `init` and an explicit `init --public` do this. `public/` is the
+ * user's to prune: the template ships tens of megabytes of demo albums, music
+ * and banners, and deleting them is ordinary housekeeping rather than drift. So
+ * the drift report does not look at `public/`, and `--update` does not put the
+ * deleted files back.
+ */
+function restorePublicAssets() {
+	return mergeDirectory(join(TEMPLATE_DIR, "public"), join(CWD, "public"), {
+		force: false,
+	});
 }
 
 async function countFiles(dir) {
@@ -240,46 +268,68 @@ async function ensurePnpmWorkspace() {
 	}
 
 	const original = await readFile(file, "utf8");
-	let lines = original.split("\n");
-
-	const allowIndex = lines.findIndex((line) => /^allowBuilds:\s*$/.test(line));
-	if (allowIndex === -1) {
-		lines = [
-			...lines.join("\n").trimEnd().split("\n"),
-			"",
-			...allowBlock.split("\n"),
-		];
-	} else {
-		// Rewrite the whole indented block so placeholders become `true`.
-		let end = allowIndex + 1;
-		while (end < lines.length && /^\s+\S/.test(lines[end])) end += 1;
-		const existing = lines.slice(allowIndex + 1, end);
-		const kept = existing.filter((line) => {
-			const name = line.trim().split(":")[0];
-			return !BUILT_DEPENDENCIES.includes(name);
-		});
-		lines = [
-			...lines.slice(0, allowIndex + 1),
-			...BUILT_DEPENDENCIES.map((dep) => `  ${dep}: true`),
-			...kept,
-			...lines.slice(end),
-		];
+	const { isAlias, isMap, isSeq, parseDocument } = await import("yaml");
+	const document = parseDocument(original);
+	if (document.errors.length) throw document.errors[0];
+	if (document.contents === null) document.contents = document.createNode({});
+	if (!isMap(document.contents))
+		throw new Error("pnpm-workspace.yaml must contain a mapping");
+	if (document.get("allowBuilds") == null) document.set("allowBuilds", {});
+	const map = document.get("allowBuilds");
+	if (!isMap(map))
+		throw new Error("pnpm-workspace.yaml allowBuilds must be a mapping");
+	let changed = false;
+	for (const dependency of BUILT_DEPENDENCIES) {
+		if (map.get(dependency) === true) continue;
+		map.set(dependency, true);
+		changed = true;
 	}
-
-	if (!lines.some((line) => /^onlyBuiltDependencies:\s*$/.test(line))) {
-		lines = [
-			...lines.join("\n").trimEnd().split("\n"),
-			...onlyBlock.split("\n"),
-		];
+	const legacyList = document.get("onlyBuiltDependencies");
+	if (legacyList == null) {
+		document.set("onlyBuiltDependencies", BUILT_DEPENDENCIES);
+		changed = true;
+	} else if (
+		!isSeq(isAlias(legacyList) ? legacyList.resolve(document) : legacyList)
+	) {
+		throw new Error(
+			"pnpm-workspace.yaml onlyBuiltDependencies must be a sequence",
+		);
 	}
-
-	const next = `${lines.join("\n").trimEnd()}\n`;
-	if (next === original) {
+	if (!changed) {
 		log.skip("pnpm-workspace.yaml already configured");
 		return;
 	}
+	const next = document.toString({ lineWidth: 0 });
+	const verified = parseDocument(next);
+	if (verified.errors.length) throw verified.errors[0];
+	verified.toJS();
 	await writeFile(file, next, "utf8");
 	log.ok("pnpm-workspace.yaml");
+}
+
+async function readProjectManifest() {
+	let source;
+	try {
+		source = await readFile(join(CWD, "package.json"), "utf8");
+	} catch (error) {
+		if (error.code === "ENOENT") return null;
+		throw error;
+	}
+	let pkg;
+	try {
+		pkg = JSON.parse(source);
+	} catch (error) {
+		throw new Error(`Invalid package.json: ${error.message}`);
+	}
+	const isObject = (value) =>
+		value !== null && typeof value === "object" && !Array.isArray(value);
+	if (!isObject(pkg)) throw new Error("package.json must contain an object");
+	for (const key of ["scripts", "dependencies", "devDependencies"]) {
+		if (pkg[key] != null && !isObject(pkg[key])) {
+			throw new Error(`package.json ${key} must be an object`);
+		}
+	}
+	return pkg;
 }
 
 async function ensurePackageJson(
@@ -293,7 +343,8 @@ async function ensurePackageJson(
 	// A completely empty directory has no package.json at all. Write a minimal
 	// one so a single `pnpm install` pulls in astro, the theme and its peer
 	// dependencies — no `pnpm create astro` starter needed beforehand.
-	if (!existsSync(pkgPath)) {
+	const pkg = await readProjectManifest();
+	if (!pkg) {
 		const version = await readPackageVersion();
 		const dependencies = {
 			astro: peers.astro ?? "^7.0.0",
@@ -324,7 +375,6 @@ async function ensurePackageJson(
 		return [packageName, ...Object.keys(dependencies)];
 	}
 
-	const pkg = JSON.parse(await readFile(pkgPath, "utf8"));
 	pkg.scripts ??= {};
 	pkg.dependencies ??= {};
 	pkg.devDependencies ??= {};
@@ -534,7 +584,7 @@ function detectPackageManager() {
 
 /** Detect the installed pnpm outside the user's project metadata. */
 function detectCurrentPnpmVersion() {
-	const probeDir = mkdtempSync(join(tmpdir(), "shirones-pnpm-"));
+	const probeDir = mkdtempSync(join(tmpdir(), "shirone-pnpm-"));
 	try {
 		const result = spawnSync("pnpm", ["--version"], {
 			cwd: probeDir,
@@ -608,7 +658,7 @@ function runPinnedPnpm(args, packageManager) {
  * directory: writing the missing peer dependencies into package.json is only
  * half the job — they still have to actually be installed (astro included).
  * Reuses whatever is already in the store, so this is a fast no-op when the
- * user already ran `pnpm add shirones` beforehand.
+ * user already ran `pnpm add @matsuzakayuki/shirone` beforehand.
  */
 async function installDependencies() {
 	const pm = detectPackageManager();
@@ -639,7 +689,7 @@ async function installDependencies() {
 
 /**
  * Write a tsconfig that teaches the editor about the theme's path aliases, so
- * `@/types/config` resolves while editing files under `shirones/config/`.
+ * `@/types/config` resolves while editing files under `shirone/config/`.
  */
 async function readJsoncTsConfig(tsconfigPath) {
 	const original = await readFile(tsconfigPath, "utf8");
@@ -656,7 +706,7 @@ async function readJsoncTsConfig(tsconfigPath) {
 			error.message.includes("jsonc-parser")
 		) {
 			throw new Error(
-				"The installed shirones package is missing its jsonc-parser runtime dependency; reinstall the package and retry.",
+				"The installed shirone package is missing its jsonc-parser runtime dependency; reinstall the package and retry.",
 				{ cause: error },
 			);
 		}
@@ -669,7 +719,7 @@ async function readJsoncTsConfig(tsconfigPath) {
 		const { error, offset } = parseErrors[0];
 		throw new Error(
 			`Could not parse tsconfig.json (JSONC error ${error} at offset ${offset}); ` +
-				"fix the file and run `shirones init` again.",
+				"fix the file and run `shirone init` again.",
 		);
 	}
 	if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -817,7 +867,7 @@ const ASTRO_CONFIG_FILENAMES = [
 	"astro.config.cjs",
 ];
 
-const BACKUP_DIR = ".shirones-backup";
+const BACKUP_DIR = ".shirone-backup";
 
 /** Move a file out of the way instead of deleting the user's work. */
 async function backup(relativePath) {
@@ -1000,15 +1050,15 @@ function astroConfigThemeStatus(source, packageName) {
 		const named = /\{([^}]*)\}/.exec(clause)?.[1];
 		if (named) {
 			for (const item of named.split(",")) {
-				const binding = /^\s*shirones(?:\s+as\s+([A-Za-z_$][\w$]*))?\s*$/.exec(
+				const binding = /^\s*shirone(?:\s+as\s+([A-Za-z_$][\w$]*))?\s*$/.exec(
 					item,
 				);
-				if (binding) targets.push(binding[1] ?? "shirones");
+				if (binding) targets.push(binding[1] ?? "shirone");
 			}
 		}
 		const namespace = /\*\s+as\s+([A-Za-z_$][\w$]*)/.exec(clause)?.[1];
 		if (namespace) {
-			targets.push(`${namespace}.default`, `${namespace}.shirones`);
+			targets.push(`${namespace}.default`, `${namespace}.shirone`);
 		}
 	}
 
@@ -1062,7 +1112,7 @@ function astroConfigThemeStatus(source, packageName) {
 	});
 	const requireCallPattern = new RegExp(
 		`\\brequire\\s*\\(\\s*(["'])${escapedPackageName}\\1\\s*\\)` +
-			"\\s*(?:\\.\\s*(?:default|shirones)\\s*)?\\s*\\(",
+			"\\s*(?:\\.\\s*(?:default|shirone)\\s*)?\\s*\\(",
 		"g",
 	);
 	const hasRequireCall = [...listSource.matchAll(requireCallPattern)].some(
@@ -1117,21 +1167,42 @@ async function ensureAstroConfig(packageName, { force }) {
  * theme's own layout. None of it is content the user wrote, but we move rather
  * than delete.
  */
+const STARTER_ASSET_DIGESTS = new Map([
+	[
+		"src/assets/astro.svg",
+		"f6acc666531071302a93230b4d36ada513eb3743e5550e136caffb3bb6c50105",
+	],
+	[
+		"src/assets/background.svg",
+		"a2c94dccaf7921a18dcacdbc39137955c827d60befc9490fdbc838fc090ecd84",
+	],
+]);
+
 async function clearStarterFiles() {
 	const suspects = [
 		"src/pages/index.astro",
 		"src/components/Welcome.astro",
 		"src/layouts/Layout.astro",
-		"src/assets/astro.svg",
-		"src/assets/background.svg",
+		...STARTER_ASSET_DIGESTS.keys(),
 	];
 
+	const projectRoot = await realpath(CWD);
 	const moved = [];
 	for (const relativePath of suspects) {
 		const file = join(CWD, relativePath);
 		if (!existsSync(file)) continue;
+		if (!(await lstat(file)).isFile()) continue;
+		const actual = relative(projectRoot, await realpath(file));
+		if (actual === ".." || actual.startsWith(`..${sep}`) || isAbsolute(actual))
+			continue;
 
-		if (relativePath.endsWith(".astro")) {
+		const starterDigest = STARTER_ASSET_DIGESTS.get(relativePath);
+		if (starterDigest) {
+			const digest = createHash("sha256")
+				.update((await readFile(file, "utf8")).replaceAll("\r\n", "\n"))
+				.digest("hex");
+			if (digest !== starterDigest) continue;
+		} else {
 			const contents = await readFile(file, "utf8");
 			const isStarter =
 				contents.includes("Welcome") || contents.includes("astro.build");
@@ -1456,7 +1527,13 @@ async function checkState() {
 		}
 	}
 
-	return { missing, stale, fieldDiffs, missingRoot: missingRootFiles() };
+	// `public/` is deliberately not compared; see `restorePublicAssets`.
+	return {
+		missing,
+		stale,
+		fieldDiffs,
+		missingRoot: missingRootFiles(),
+	};
 }
 
 /**
@@ -1465,11 +1542,12 @@ async function checkState() {
  *
  * By default it only *reports* — nothing is changed. Pass `apply: true`
  * (the `--update` flag) to repair the safe bits: missing config files are
- * restored, deleted root files and `public/` assets are re-added, and the
- * remaining scaffold pieces are brought up to date. Either way nothing the
- * user wrote is overwritten.
+ * restored, deleted root files are re-added, and the remaining scaffold pieces
+ * are brought up to date. Either way nothing the user wrote is overwritten.
+ *
+ * `public/` is left alone unless `restorePublic` (the `--public` flag) is set.
  */
-async function checkAndUpdate(packageName, { apply }) {
+async function checkAndUpdate(packageName, { apply, restorePublic }) {
 	const usrConfig = join(CWD, CONTENT_ROOT, "config");
 	const { missing, stale, fieldDiffs, missingRoot } = await checkState();
 
@@ -1536,7 +1614,7 @@ async function checkAndUpdate(packageName, { apply }) {
 
 		if (!apply) {
 			console.log(
-				`\n${colours.dim}Nothing was changed. Run \`npx shirones init --update\` to restore the missing files and refresh the scaffold.${colours.reset}\n`,
+				`\n${colours.dim}Nothing was changed. Run \`npx shirone init --update\` to restore the missing files and refresh the scaffold.${colours.reset}\n`,
 			);
 			return;
 		}
@@ -1558,17 +1636,21 @@ async function checkAndUpdate(packageName, { apply }) {
 	}
 
 	// The remaining pieces are idempotent: they only add what is missing.
-	// Run on `--update` even when the config is clean, so deleted root files,
-	// public assets and `src/icons/` come back too.
+	// Run on `--update` even when the config is clean, so deleted root files
+	// and `src/icons/` come back too.
 	await ensureAstroConfig(packageName, { force: false });
 	await copyEntry(
 		join(TEMPLATE_DIR, "src/content.config.ts"),
 		join(CWD, "src/content.config.ts"),
 		{ force: false },
 	);
-	await mergeDirectory(join(TEMPLATE_DIR, "public"), join(CWD, "public"), {
-		force: false,
-	});
+	if (restorePublic) {
+		await restorePublicAssets();
+	} else {
+		log.skip(
+			"public left as is (run `npx shirone init --public` to re-add missing template assets)",
+		);
+	}
 	await mkdir(join(CWD, "src/icons"), { recursive: true });
 	await installRootFiles({ force: false });
 	await ensureTsConfig(packageName, { force: false });
@@ -1590,6 +1672,7 @@ async function checkAndUpdate(packageName, { apply }) {
 async function init(args) {
 	const force = args.includes("--force") || args.includes("-f");
 	const apply = args.includes("--update") || args.includes("-u");
+	const restorePublic = args.includes("--public");
 	const packageName = await readPackageName();
 
 	if (!existsSync(TEMPLATE_DIR)) {
@@ -1604,12 +1687,19 @@ async function init(args) {
 	// Validate user JSONC before any scaffold or backup changes, so a malformed
 	// config cannot leave the project half-initialised.
 	await validateExistingTsConfig();
+	const initialized = existsSync(join(CWD, CONTENT_ROOT)) && !force;
+	if (!initialized || apply) await readProjectManifest();
 
 	// Already initialised? Report drift from the template instead of
 	// re-scaffolding; `--update` repairs the safe bits (never overwrites the
-	// user's files).
-	if (existsSync(join(CWD, CONTENT_ROOT)) && !force) {
-		return checkAndUpdate(packageName, { apply });
+	// user's files). `--public` on its own only re-adds static assets;
+	// combined with `--update` it does both.
+	if (initialized) {
+		if (restorePublic && !apply) {
+			await restorePublicAssets();
+			return;
+		}
+		return checkAndUpdate(packageName, { apply, restorePublic });
 	}
 
 	console.log(
@@ -1620,7 +1710,7 @@ async function init(args) {
 	//
 	// `--force` means exactly what it says: replace the template-owned tree.
 	// Move the complete old tree first so the user can recover any content or
-	// config they want from `.shirones-backup/`.
+	// config they want from `.shirone-backup/`.
 	if (force) {
 		await replaceDirectory(
 			join(TEMPLATE_DIR, CONTENT_ROOT),
@@ -1639,9 +1729,7 @@ async function init(args) {
 	if (force) {
 		await replaceDirectory(join(TEMPLATE_DIR, "public"), join(CWD, "public"));
 	} else {
-		await mergeDirectory(join(TEMPLATE_DIR, "public"), join(CWD, "public"), {
-			force: false,
-		});
+		await restorePublicAssets();
 	}
 
 	// 2b. Project root files (.env.example, .gitignore, README, editor hints, …).
@@ -1842,7 +1930,7 @@ async function info() {
 
 	if (!initialized) {
 		console.log(
-			`\n${colours.dim}Run \`npx shirones init\` to scaffold this project.${colours.reset}\n`,
+			`\n${colours.dim}Run \`npx shirone init\` to scaffold this project.${colours.reset}\n`,
 		);
 		return;
 	}
@@ -1866,7 +1954,7 @@ async function info() {
 		);
 		listPreview("missing root", drift.missingRoot);
 		console.log(
-			`    ${colours.dim}Run \`npx shirones init --update\` to restore safe missing files.${colours.reset}`,
+			`    ${colours.dim}Run \`npx shirone init --update\` to restore safe missing files.${colours.reset}`,
 		);
 	}
 	console.log();
@@ -1878,6 +1966,7 @@ ${colours.bold}Shirone CLI${colours.reset}
 
   ${colours.cyan}init${colours.reset}                 Scaffold the project — or report drift on an existing one
   ${colours.cyan}init${colours.reset} ${colours.dim}--update${colours.reset}        Restore missing files and refresh the scaffold (never overwrites your files)
+  ${colours.cyan}init${colours.reset} ${colours.dim}--public${colours.reset}        Re-add template assets missing from public/ (never overwrites your files)
   ${colours.cyan}init${colours.reset} ${colours.dim}--force${colours.reset}         Replace template files after backing up the previous copy
   ${colours.cyan}info${colours.reset}                 Detailed status and drift report
   ${colours.cyan}help${colours.reset}                 Show this message

@@ -11,13 +11,15 @@ let { album }: { album: AlbumIndexItem } = $props();
 <article class="album-card">
 	<a class="album-card__link m3-state-layer" href={url(`/albums/${album.id}/`)} aria-label={album.title}>
 		<div class="album-card__cover">
-			<img
-				src={album.cover ? url(album.cover) : ""}
-				alt={album.title}
-				loading="lazy"
-				decoding="async"
-				referrerpolicy="no-referrer"
-			/>
+			{#if album.cover}
+				<img
+					src={url(album.cover)}
+					alt={album.title}
+					loading="lazy"
+					decoding="async"
+					referrerpolicy="no-referrer"
+				/>
+			{/if}
 			<div class="album-card__cover-fallback" aria-hidden="true">
 				<Icon icon="material-symbols:image-outline-rounded" />
 			</div>
@@ -63,7 +65,10 @@ let { album }: { album: AlbumIndexItem } = $props();
 		border-color: var(--outline)
 		box-shadow: var(--m3e-elevation-1)
 	&__link
-		display: block
+		display: flex
+		flex-direction: column
+		height: 100%
+		overflow-wrap: anywhere
 		color: inherit
 		text-decoration: none
 		&:focus-visible
@@ -113,7 +118,7 @@ let { album }: { album: AlbumIndexItem } = $props();
 			width: 1.125rem
 			height: 1.125rem
 	&__body
-		padding: var(--m3e-space-4) var(--m3e-space-4)
+		padding: var(--m3e-space-4)
 	&__title-row
 		display: flex
 		align-items: flex-start
@@ -155,10 +160,11 @@ let { album }: { album: AlbumIndexItem } = $props();
 		margin-inline-end: 0.5rem
 		color: var(--outline)
 	&__tags
-		gap: 0.375rem
-		margin-top: 0.625rem
-		color: var(--primary)
 		font: var(--m3e-type-label-medium)
+		span
+			padding: var(--m3e-space-1) var(--m3e-space-2)
+			border-radius: var(--shape-corner-s)
+			background: var(--surface-container-high)
 
 :global(html.motion-reduced) .album-card
 	transition: none

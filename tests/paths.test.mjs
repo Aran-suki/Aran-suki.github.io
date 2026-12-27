@@ -13,16 +13,16 @@ import {
 } from "../src/integration/resolve/paths.ts";
 
 // Two throwaway trees: the theme checkout (has `src/`) and a user's site.
-const themeRoot = mkdtempSync(join(tmpdir(), "shirones-theme-"));
-const siteRoot = mkdtempSync(join(tmpdir(), "shirones-site-"));
+const themeRoot = mkdtempSync(join(tmpdir(), "shirone-theme-"));
+const siteRoot = mkdtempSync(join(tmpdir(), "shirone-site-"));
 mkdirSync(join(themeRoot, "src", "integration"), { recursive: true });
-writeFileSync(join(themeRoot, "package.json"), '{ "name": "shirones" }\n');
+writeFileSync(join(themeRoot, "package.json"), '{ "name": "shirone" }\n');
 writeFileSync(join(siteRoot, "package.json"), '{ "name": "my-blog" }\n');
 
 // An installed copy, as npm/pnpm would lay it out.
-const installedRoot = join(siteRoot, "node_modules", "shirones");
+const installedRoot = join(siteRoot, "node_modules", "shirone");
 mkdirSync(installedRoot, { recursive: true });
-writeFileSync(join(installedRoot, "package.json"), '{ "name": "shirones" }\n');
+writeFileSync(join(installedRoot, "package.json"), '{ "name": "shirone" }\n');
 
 after(() => {
 	rmSync(themeRoot, { recursive: true, force: true });
@@ -56,10 +56,10 @@ test("detects an installed npm package", () => {
 		url(join(installedRoot, "index.js")),
 	);
 	assert.equal(paths.isThemeRepo, false);
-	assert.equal(paths.configDir, join(siteRoot, "shirones", "config"));
+	assert.equal(paths.configDir, join(siteRoot, "shirone", "config"));
 	// …where a scaffolded project nests them under the config directory.
-	assert.equal(paths.dataDir, join(siteRoot, "shirones", "config", "data"));
-	assert.equal(paths.contentDir, join(siteRoot, "shirones", "content"));
+	assert.equal(paths.dataDir, join(siteRoot, "shirone", "config", "data"));
+	assert.equal(paths.contentDir, join(siteRoot, "shirone", "content"));
 });
 
 test("treats a linked install as a dependency, not as the repository", () => {
@@ -67,7 +67,7 @@ test("treats a linked install as a dependency, not as the repository", () => {
 	// symlink, and Node and Vite report the realpath — so the module URL points
 	// at the checkout and carries no `node_modules` segment. Under the old
 	// two-flag model this was neither "plugin" nor "in-repo", and the resulting
-	// state injected no routes and never suggested `npx shirones init`.
+	// state injected no routes and never suggested `npx shirone init`.
 	const paths = resolvePaths(
 		{},
 		rootUrl(siteRoot),
@@ -76,8 +76,8 @@ test("treats a linked install as a dependency, not as the repository", () => {
 	assert.equal(paths.isThemeRepo, false);
 	// …and it still gets the package-mode directory defaults, which is what
 	// makes "scaffold your config" and "inject the theme's routes" correct.
-	assert.equal(paths.configDir, join(siteRoot, "shirones", "config"));
-	assert.equal(paths.contentDir, join(siteRoot, "shirones", "content"));
+	assert.equal(paths.configDir, join(siteRoot, "shirone", "config"));
+	assert.equal(paths.contentDir, join(siteRoot, "shirone", "content"));
 });
 
 test("explicit paths options win in every mode", () => {
@@ -116,7 +116,7 @@ test("a bare `root` option relocates config, data and content together", () => {
 });
 
 test("packageSrc falls back to the package root when there is no src/", () => {
-	const flat = mkdtempSync(join(tmpdir(), "shirones-flat-"));
+	const flat = mkdtempSync(join(tmpdir(), "shirone-flat-"));
 	writeFileSync(join(flat, "package.json"), "{}\n");
 	try {
 		const paths = resolvePaths(
@@ -209,6 +209,19 @@ test("pre-bundles the theme's own dependencies inside its repository", () => {
 	assert.deepEqual(prebundleCandidates(paths, SPECIFIERS), SPECIFIERS);
 });
 
+test("leaves the pre-bundle hint out of anything but the dev server", () => {
+	// A build also starts a Vite server (to load the content config), and it
+	// would pre-bundle the whole list for a browser that never connects.
+	const paths = resolvePaths(
+		{},
+		rootUrl(themeRoot),
+		url(join(themeRoot, "src", "integration", "index.ts")),
+	);
+	assert.deepEqual(prebundleCandidates(paths, SPECIFIERS, "dev"), SPECIFIERS);
+	assert.deepEqual(prebundleCandidates(paths, SPECIFIERS, "build"), []);
+	assert.deepEqual(prebundleCandidates(paths, SPECIFIERS, "preview"), []);
+});
+
 test("skips the pre-bundle hint for an installed package", () => {
 	const paths = resolvePaths(
 		{},
@@ -228,4 +241,46 @@ test("skips the pre-bundle hint for a linked install too", () => {
 		url(join(themeRoot, "src", "integration", "index.ts")),
 	);
 	assert.deepEqual(prebundleCandidates(paths, SPECIFIERS), []);
+});
+
+// ── The exclusion that keeps the overlay out of the dep pre-bundle ──────────
+import { prebundleExclude } from "../src/integration/index.ts";
+import { THEME_ALIASES } from "../src/integration/aliases.ts";
+
+test("excludes the theme aliases from the package-mode pre-bundle", () => {
+	// Vite's dep scanner resolves aliases without running plugins, so a
+	// pre-bundled `@/config/siteConfig` skips `shirone:overlay` and every
+	// hydration reads the package defaults (`lang: "en"`) instead of the
+	// user's config. `@` is the broadest prefix and covers `@/…`.
+	const paths = resolvePaths(
+		{},
+		rootUrl(siteRoot),
+		url(join(installedRoot, "index.js")),
+	);
+	assert.deepEqual(prebundleExclude(paths), [
+		"@components",
+		"@utils",
+		"@layouts",
+		"@i18n",
+		"@constants",
+		"@assets",
+		"@",
+	]);
+});
+
+test("leaves the theme repository's own aliases pre-bundlable", () => {
+	const paths = resolvePaths(
+		{},
+		rootUrl(themeRoot),
+		url(join(themeRoot, "src", "integration", "index.ts")),
+	);
+	assert.deepEqual(prebundleExclude(paths), []);
+});
+
+test("alias sub-directories carry no trailing slash", () => {
+	// The alias table appends its own separator; `src/components//` builds, but
+	// misses Astro's compile-metadata cache and fails the CSS virtual module.
+	for (const [prefix, sub] of THEME_ALIASES) {
+		assert.ok(!sub.endsWith("/"), prefix);
+	}
 });

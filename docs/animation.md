@@ -1,7 +1,7 @@
 # 动效库规范（M3E）— Shirone 主题
 
 > 记录站内动效令牌、动画插件与降级约定。新增动效先读本文档，
-> 动画插件放在 `src/utils/motion.ts`;回归测试原在 `tests/site/motion.spec.ts`(已随 demo 内容删除),新增动效时补对应 spec。
+> 动画插件放在 `src/utils/motion.ts`，回归测试放在 `tests/site/motion.spec.ts`。
 
 ---
 
@@ -78,7 +78,14 @@ enterers.forEach((el, i) => revealIn(el, { delay: i * 50 }));
 
 ## 5. 回归测试
 
-原 `tests/site/motion.spec.ts`(已随 demo 内容删除)锁定以下行为,新增动效 spec 时应继续覆盖:
+友链与番剧分页复用 `.m3-state-layer` 的 hover / focus / pressed 反馈、短时颜色过渡和
+`reveal` 入场；本地筛选与翻页立即更新，不人为延迟或显示全列表 loading。跨路由等待
+继续使用 `RouteProgress`，在成功、取消、失败、超时出口清理。头像和封面复用 `Skeleton`
+提供固定尺寸的局部占位，图片成功后短时淡入，失败后显示原有占位；不阻塞文字和分页。
+系统与站点的 Reduce Motion 均直接到位。分页相关场景在
+`tests/site/list-pagination.spec.ts` 覆盖。
+
+`tests/site/motion.spec.ts` 锁定：
 
 - **归档页折叠动画**（`collapse`）：正常模式展开/收起播放高度过渡（动画期间为中间值）；
   Reduce Motion 直接到位（无中间值）；`aria-expanded` 与折叠内容正确。
@@ -86,4 +93,4 @@ enterers.forEach((el, i) => revealIn(el, { delay: i * 50 }));
   stats 包装层 hidden 切换正确、留存 widget 保持可见；Reduce Motion 走瞬切路径。
   swup 触发时机不可控，不做动画中间值采样（避免 flake），锁定终态。
 
-新增动效组件时,补对应 spec 覆盖上述场景。
+新增动效组件时，在此文件追加对应场景。

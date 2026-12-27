@@ -2,10 +2,10 @@
 
 The theme runs in two modes and this directory is where they meet.
 
-| Mode | What `shirones()` is | `paths.packageSrc` points at |
+| Mode | What `shirone()` is | `paths.packageSrc` points at |
 |---|---|---|
 | Source | the repo itself, via `astro.config.mjs` | `<repo>/src` |
-| Package | `node_modules/shirones/dist/index.js` | `<repo>/node_modules/shirones/dist/src` |
+| Package | `node_modules/shirone/dist/index.js` | `<repo>/node_modules/shirone/dist/src` |
 
 `detectPluginMode()` (`resolve/paths.ts`) tells the two apart by looking for
 `/node_modules/` in its own module URL. It is the single switch that decides
@@ -14,10 +14,10 @@ whether user overrides, Vite shims and route injection apply.
 ## Layout
 
 ```
-index.ts                     the shirones() integration — the only public entry
-collections.ts               the collections entry, exported as shirones/collections
+index.ts                     the shirone() integration — the only public entry
+collections.ts               the collections entry, exported as @matsuzakayuki/shirone/collections
 routes.ts                    route table consumed by injectRoute
-cli.mjs                      `shirones init`
+cli.mjs                      `shirone init`
 types.ts                     interfaces only; doubles as the package's .d.ts source
 
 collections.manifest.json    content collections, read by the packaging repo
@@ -33,7 +33,7 @@ resolve/                      "where is this file?"
 verify-peers.ts               which dependencies the project must declare
 
 vite/                         everything handed to Vite as a Plugin
-  overlay.ts                   lets a user shadow package files from shirones/
+  overlay.ts                   lets a user shadow package files from shirone/
   fallback-resolver.ts         resolves theme-internal imports the project cannot see
   ssr-node-shims.ts            Node builtins stubbed for SSR
   icon/                        icon collection — see icon/README.md
@@ -47,7 +47,7 @@ neither needs a step in the script chain.
 
 ## Files that must stay at the root
 
-The packaging repo (`yCENzh/shirones`) hardcodes these paths in
+The packaging repo (`LyraVoid/Shirone-NPM`) hardcodes these paths in
 `scripts/build-package.mjs` as esbuild entry points, a copy source, or the
 package's type source:
 
@@ -67,14 +67,16 @@ repositories at once. Everything else is free to reorganise.
 **Vite resolves aliases before any plugin.** A `resolveId` here receives the
 already-rewritten path, not the specifier a component imported. `enforce: "pre"`
 does not change that. Plugins that need to intercept a specifier have to match
-the post-alias form as well — see `vite/icon-regeneration.ts`, which lists all
-three shapes.
+the post-alias form as well — see `vite/icon/regeneration.ts`, which matches
+the tail of the rewritten path.
 
 **`astro:config:setup` runs before Vite resolves anything.** Work that must
 finish before the first import resolves belongs there — an import of a generated
 module, for instance. Work that only has to beat a file copy can use
 `buildStart` instead, which keeps it out of `astro sync`. Either way, `handleHotUpdate`
-covers edits made while the dev server is already up.
+covers edits made while the dev server is already up — but only edits: Vite does
+not call it for a file that was just created. `vite/icon/regeneration.ts`
+listens to `server.watcher` for that reason.
 
 ## Adding a Vite plugin
 

@@ -1,6 +1,6 @@
 ---
 name: shirone-config
-description: Configuring a Shirone blog site - site identity, theme colors, navigation, sidebar, pages, comments, Umami analytics, music, anime sources, fonts, llms.txt, npm package initialization, and build/deploy. Use when enabling or tuning features, changing site behavior, preparing deployment, or configuring a project that consumes shirones.
+description: Configuring a Shirone blog site - site identity, theme colors, navigation, sidebar, pages, comments, Umami analytics, music, anime sources, fonts, llms.txt, npm package initialization, and build/deploy. Use when enabling or tuning features, changing site behavior, preparing deployment, or configuring a project that consumes shirone.
 ---
 
 # Shirone 站点配置
@@ -18,14 +18,14 @@ description: Configuring a Shirone blog site - site identity, theme colors, navi
 | 文件 | 职能 |
 |---|---|
 | `siteConfig.ts` | 站点 URL/base、标题、语言、HCT 主题色种子(色相×风格)、背景纹理、横幅、TOC 深度、favicon |
-| `profileConfig.ts` | 头像、名称、简介、社交链接 |
+| `profileConfig.ts` | 头像、名称、简介、社交链接、手机导航抽屉底部插画 |
 | `navBarConfig.ts` | 导航链接(`LinkPresets` 预设) |
 | `sidebarConfig.ts` | 侧栏编排:`arrangement` 单/双栏、`side`、widget 清单与页面过滤 |
 | `postListConfig.ts` | 分页大小、list/grid 布局 |
 | `articleConfig.ts` | 相关文章、分享与海报 |
 | `commentConfig.ts` | 评论系统（默认关闭，可选 Twikoo / Giscus / Waline） |
 | `umamiConfig.ts` | Umami 数据统计：公开分享统计读取，以及可选的官方访问采集脚本 |
-| `musicConfig.ts` | 侧栏音乐(当前默认启用，可手动关闭；local/custom/meting/mixed 四种模式) |
+| `musicConfig.ts` | 侧栏音乐(当前默认启用，可手动关闭；local/custom/meting/mixed 四种模式)。`fullPlayer: false` 仅关闭完整播放器（省略时开启），保留侧栏。`showLyrics: true` 启用侧栏歌词，来源优先级见 `src/config/README.md`。`parseMetadata: true` 可从 `public/` 下的本地音频补全标签，手填字段优先，默认关闭。 |
 | `animeConfig.ts` | 追番页数据源:本地 / Bangumi 快照 / Bilibili 快照 |
 | `fontConfig.ts` | 字体(构建期 TTF→WOFF2 子集化) |
 | `llmsConfig.ts` | 生成 AI 友好的 `/llms.txt` 与 `/llms-full.txt` |
@@ -35,6 +35,10 @@ description: Configuring a Shirone blog site - site identity, theme colors, navi
 | `footerConfig.ts` / `FooterConfig.html` | 可选页脚 HTML 注入(默认关闭) |
 | `licenseConfig.ts` / `expressiveCodeConfig.ts` | 文章版权声明（全站默认；单篇可用 frontmatter `license` 覆写）与代码块主题 |
 | `announcementConfig.ts` / `imageBloomConfig.ts` / `textureConfig.ts` | 公告、图片辉光与背景纹理的站点级行为 |
+
+## 手机导航抽屉
+
+先读 `src/config/README.md` 的「手机导航抽屉」。底部插画用 `profileConfig.drawerIllustration`，默认使用内置图片；关闭时显式设为空字符串。内容仓在 `config/profile.yaml` 覆盖。更换后打开抽屉验证图片加载和短屏滚动；关闭时确认没有插画节点和请求。分组交互改动转 `shirone-sidebar`。
 
 ## 内容时间
 
@@ -51,6 +55,16 @@ description: Configuring a Shirone blog site - site identity, theme colors, navi
 3. 侧栏 widget 的显隐/分栏/页面范围在 `sidebarConfig.ts` 编排;
 4. 页面级开关(如 skills/projects)关闭时导航入口同步隐藏;系列功能还提供 `LinkPresets.Series`(`/series/`)预设但不在默认导航列表中,需用户自行加入 `src/config/navBarConfig.ts`,其内容仓覆盖文件为 `config/series.yaml`(领域键 `series`)。
 
+## 音乐播放器配置
+
+先读 `src/config/README.md` 的「侧栏音乐启用契约与四种模式」及 `src/config/musicConfig.ts`。安装项目改 `shirone/config/` 下的同名配置，保留用户原有歌单和播放偏好。
+
+1. 同时核对音乐总开关、侧栏 `music` 条目和数据源。`local` 使用本地清单，`custom` 必须提供 `tracks`，`meting` 使用在线资源，`mixed` 将在线曲目追加到本地清单。`local` / `mixed` 的 `tracks` 会替代清单。
+2. 在线歌单填写 `meting.server`（网易云 `netease`、QQ 音乐 `tencent`）、`type: "playlist"` 和字符串 `id`。确认希望交互后请求（`preload: "none"`）还是进入视口时预取歌单信息（`"metadata"`）。本地录入交给 `shirone-data`。
+3. 歌词用 `showLyrics` 控制，在线检查 HTTPS `lrc` 地址，单曲覆盖使用 `lyricsById` 和播放器曲目 ID。不要把歌单 ID 当成歌曲 ID。
+4. 验证 `tests/site/music-core.spec.ts` 和 `tests/site/music-widget.spec.ts`，分别检查首屏请求、展开歌单及切歌。线上接口返回链接时仍需区分地址存在与资源可用。
+5. 高清封面只在完整播放器展示当前封面时加载。网易云默认接口需要跨域 HEAD；已识别的 QQ 和酷狗等 CDN 地址直接转换，未知地址沿用原图。`fullPlayer: false` 不输出专用分包或高清图片候选。完整规则见 `src/config/README.md`。
+
 ## Umami 数据统计
 
 当用户询问访问统计、Umami、页面浏览量或访客追踪时，只修改 `src/config/umamiConfig.ts`。字段注释是配置契约的单一真源，完整说明见 `docs/umami-guide.md`。
@@ -59,7 +73,7 @@ description: Configuring a Shirone blog site - site identity, theme colors, navi
 2. **官方访问采集**：只有在站点所有者明确要求上报访问数据时，才同时填写 `websiteId` 和 `scriptUrl`。任一字段为空，都不得加载官方 Umami 脚本。
 3. **安全默认**：新项目或未配置时保留 `enable: false`、`shareUrl: ""`、`websiteId: ""`、`scriptUrl: ""`。不要把临时服务器地址、share token、API key 或私密凭据写入 skill 或提交。
 4. **零额外负担与稳定 UI**：关闭或配置不完整时必须没有外部请求、统计 DOM、客户端运行时和功能样式；开启后统计 UI 先由 SSR 输出占位，异步数值只替换固定槽位内的文本，不得造成布局抖动。
-5. **开发服务器**：使用 `shirones()` 的项目修改 Umami 配置后要重启 Astro dev server。集成会在启动时读取配置，已经运行的进程不会因热更新重新创建集成。
+5. **开发服务器**：使用 `shirone()` 的项目修改 Umami 配置后要重启 Astro dev server。集成会在启动时读取配置，已经运行的进程不会因热更新重新创建集成。
 
 ## 构建与部署(摘要)
 
@@ -84,4 +98,4 @@ description: Configuring a Shirone blog site - site identity, theme colors, navi
 
 ## npm 包模式配置
 
-运行 `npx.cmd shirones init` 后，用户配置位于 `shirones/config/`，内容位于 `shirones/content/`。不要编辑 `node_modules/shirones/src/`；包模式的路径和覆盖规则以 `docs/npm-package-mode.md`、`docs/packaging-contract.md` 为准。修改主题默认值时遵循 `rules/project-rules.md` 第 12 节，并同时验证源码模式和包模式。
+运行 `npx.cmd shirone init` 后，用户配置位于 `shirone/config/`，内容位于 `shirone/content/`。不要编辑 `node_modules/shirone/src/`；包模式的路径和覆盖规则以 `docs/npm-package-mode.md`、`docs/packaging-contract.md` 为准。修改主题默认值时遵循 `rules/project-rules.md` 第 12 节，并同时验证源码模式和包模式。
